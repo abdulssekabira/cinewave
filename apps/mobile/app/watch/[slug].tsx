@@ -8,7 +8,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { entitlementMessage, getAdPlan, getMyCommentState, getProfile, haveCommented, trackWatch, saveEpisodeProgress, saveProgress, vjLabel, type AdPlan, type EntitlementReason, type PlanId } from '@cinewave/shared';
+import { entitlementMessage, getAdPlan, getMyCommentState, getProfile, haveCommented, trackWatch, saveEpisodeProgress, saveProgress, vjLabel, type AdPlan, type EntitlementReason, type PlanId, ADULT_WARNING, isAdultRating } from '@cinewave/shared';
 import { Button, Centered, Loading } from '@/components/ui';
 import { GlePlayer } from '@/components/GlePlayer';
 import { WatchBelow } from '@/components/WatchBelow';
@@ -42,6 +42,7 @@ export default function WatchScreen() {
   const { session } = useAuth();
   const [info, setInfo] = useState<PlayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [, setAgreed] = useState(0);
 
   const load = useCallback(() => {
     setError(null);
@@ -75,8 +76,23 @@ export default function WatchScreen() {
       </Centered>
     );
   }
+  if (isAdultRating(info.title.maturity_rating) && !adultOk.has(info.title.slug)) {
+    return (
+      <Centered>
+        <View style={styles.adultBadge}><Text style={styles.adultBadgeText}>18+</Text></View>
+        <Text style={[styles.msg, { fontSize: 19, marginBottom: 8 }]}>{info.title.title} is for adults only</Text>
+        <Text style={[styles.msg, { fontFamily: F.regular, color: colors.muted, fontSize: 14 }]}>{ADULT_WARNING}</Text>
+        <Text style={[styles.msg, { marginTop: 14 }]}>Are you 18 or older and happy to continue?</Text>
+        <Button label="Yes, I’m 18+ · Continue" icon="play" onPress={() => { adultOk.add(info.title.slug); setAgreed((n) => n + 1); }} style={{ marginTop: 18, alignSelf: 'stretch' }} />
+        <Button label="No, go back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 8, alignSelf: 'stretch' }} />
+      </Centered>
+    );
+  }
   return <Player key={info.episode?.id ?? info.title.id} info={info} userId={session?.user.id ?? null} />;
 }
+
+/** 18+ titles the viewer already confirmed while the app is open (not asked again per episode). */
+const adultOk = new Set<string>();
 
 function Player({ info, userId }: { info: PlayInfo; userId: string | null }) {
   const insets = useSafeAreaInsets();
@@ -258,6 +274,8 @@ function Player({ info, userId }: { info: PlayInfo; userId: string | null }) {
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#000' },
   msg: { color: colors.text, fontFamily: F.semibold, fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  adultBadge: { width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: '#e5192e', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  adultBadgeText: { color: '#fff', fontFamily: F.bold, fontSize: 21 },
   top: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 12, backgroundColor: 'rgba(0,0,0,0.45)' },
   back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   title: { color: '#fff', fontFamily: F.bold, fontSize: 17 },

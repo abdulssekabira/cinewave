@@ -59,7 +59,16 @@ export function TitleForm({ title, genres, selectedGenres, vjs, canPublish = tru
               </div>
               <div className="a-field">
                 <label htmlFor="f-age">Age rating</label>
-                <input id="f-age" name="maturity_rating" className="input" defaultValue={t?.maturity_rating ?? ''} placeholder="e.g. PG, 13+, 18+" />
+                <select id="f-age" name="maturity_rating" className="select input" defaultValue={t?.maturity_rating ?? ''}>
+                  <option value="">Not rated (everyone)</option>
+                  <option value="PG">PG – parental guidance</option>
+                  <option value="13+">13+</option>
+                  <option value="16+">16+</option>
+                  <option value="18+">18+ – adults only (asks viewers before playing)</option>
+                  {t?.maturity_rating && !['PG', '13+', '16+', '18+'].includes(t.maturity_rating) && (
+                    <option value={t.maturity_rating}>{t.maturity_rating}</option>
+                  )}
+                </select>
               </div>
             </div>
 

@@ -90,3 +90,12 @@ export function imageUrl(path: string | null | undefined, siteBase?: string | nu
   if (!siteBase) return path;
   return siteBase.replace(/\/$/, '') + (path.startsWith('/') ? path : `/${path}`);
 }
+
+/** Adults-only rating (18+, R, NC-17, X): viewers confirm before it plays. */
+export function isAdultRating(rating: string | null | undefined): boolean {
+  if (!rating) return false;
+  return /(^|\D)18\s*\+?|^\s*(r|nc-?17|x)\s*$/i.test(rating.trim());
+}
+
+export const ADULT_WARNING =
+  'This title is rated 18+. It contains content that is only suitable for adults, such as strong violence, sexual scenes or bad language.';

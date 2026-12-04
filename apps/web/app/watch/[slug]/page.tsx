@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { formatRuntime, getAdPlan, getEpisodeProgress, getEpisodes, getProfile, getRelated, getTitleBySlug, partLabel, vjLabel } from '@cinewave/shared';
+import { formatRuntime, getAdPlan, getEpisodeProgress, getEpisodes, getProfile, getRelated, getTitleBySlug, partLabel, vjLabel, isAdultRating } from '@cinewave/shared';
 import { getUser, viewerCountry } from '@/lib/supabase/server';
 import { Reviews } from '@/components/Reviews';
 import { TimedCommentList } from '@/components/TimedCommentList';
@@ -10,6 +10,7 @@ import { BackIcon, PlayIcon } from '@/components/Icons';
 import { PosterCard } from '@/components/Poster';
 import { Row } from '@/components/Row';
 import { VideoPlayer } from '@/components/VideoPlayer';
+import { AdultGate } from '@/components/AdultGate';
 import { resolvePlayback } from '@/lib/playback';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ part?: string }> };
@@ -65,16 +66,23 @@ export default async function WatchPage({ params, searchParams }: Props) {
       <div style={{ maxWidth: 1200, margin: '0 auto 16px' }}>
         <Link href={`/title/${slug}`} className="btn btn-gray btn-small"><BackIcon size={18} /> {p.episode ? 'All episodes' : 'Back'}</Link>
       </div>
-      <VideoPlayer
-        key={p.episode?.id ?? title.id}
-        title={title}
-        src={p.src}
-        startAt={p.startAt}
-        startAtUpdated={p.startAtUpdated}
-        signedIn={Boolean(user)}
-        episode={p.episode}
-        ads={ads}
-      />
+      {(() => {
+        const player = (
+          <VideoPlayer
+            key={p.episode?.id ?? title.id}
+            title={title}
+            src={p.src}
+            startAt={p.startAt}
+            startAtUpdated={p.startAtUpdated}
+            signedIn={Boolean(user)}
+            episode={p.episode}
+            ads={ads}
+          />
+        );
+        return isAdultRating(title.maturity_rating)
+          ? <AdultGate slug={slug} title={title.title} backdrop={title.backdrop_url ?? title.poster_url}>{player}</AdultGate>
+          : player;
+      })()}
 
       {/* Under the player: what's playing, the other parts, and more to watch. */}
       <div className="watch-below">

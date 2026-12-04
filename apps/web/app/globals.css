@@ -998,3 +998,13 @@ textarea.input { height: auto; padding: 10px 14px; resize: vertical; line-height
 .grid-more { min-height: 80px; display: grid; place-items: center; padding: 20px 0 40px; }
 .grid-more .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: var(--accent); animation: grid-spin .8s linear infinite; }
 @keyframes grid-spin { to { transform: rotate(360deg); } }
+
+/* 18+ check before playing */
+.adult-gate { max-width: 1200px; margin: 0 auto; aspect-ratio: 16 / 9; min-height: 320px; border-radius: var(--radius-lg); background: #000 center / cover no-repeat; display: grid; place-items: center; padding: 20px; }
+.adult-box { max-width: 520px; text-align: center; }
+.adult-badge { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--accent); color: #fff; font: 800 22px var(--font-body); margin-bottom: 14px; }
+.adult-box h2 { font-size: 22px; margin: 0 0 8px; }
+.adult-box p { color: var(--text-muted); line-height: 1.55; margin: 0 0 10px; font-size: 14.5px; }
+.adult-box .adult-q { color: var(--text); font-weight: 600; margin-top: 14px; }
+.adult-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 760px) { .adult-gate { aspect-ratio: auto; min-height: 70vh; } }

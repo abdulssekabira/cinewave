@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const p = await resolvePlayback(sb, user, title, profile?.country_code ?? requestCountry(req), part);
   return NextResponse.json(
     {
-      title: { id: title.id, slug: title.slug, title: title.title, kind: title.kind ?? 'movie', vj_name: title.vj_name ?? null },
+      title: { id: title.id, slug: title.slug, title: title.title, kind: title.kind ?? 'movie', vj_name: title.vj_name ?? null, maturity_rating: title.maturity_rating ?? null },
       can_play: p.ent.can_play && !p.noParts,
       reason: p.noParts ? 'no_parts' : p.ent.reason,
       required_plan: p.ent.required_plan,
