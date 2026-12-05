@@ -31,7 +31,7 @@ export default async function AppPage() {
       {url ? (
         <>
           <div style={{ textAlign: 'center', margin: '22px 0 28px' }}>
-            <a href={url} className="btn btn-accent" style={{ minWidth: 260 }} rel="nofollow">Download for Android</a>
+            <a href="/app/download" className="btn btn-accent" style={{ minWidth: 260 }} rel="nofollow">Download for Android</a>
             {note && <p className="muted" style={{ marginTop: 12 }}>{note}</p>}
           </div>
 

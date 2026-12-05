@@ -14,6 +14,9 @@ function plans_for_promo(p: unknown) {
   return ((p ?? []) as { id: string; name: string }[]).map((x) => ({ id: x.id, name: x.name }));
 }
 
+// Saving the app link copies the APK into storage, which can take a minute.
+export const maxDuration = 300;
+
 export default async function AdminPlans() {
   const { sb, isAdmin } = await requireAdmin();
   if (!isAdmin) notFound();

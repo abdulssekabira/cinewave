@@ -1,5 +1,7 @@
 'use server';
 
+import { putObject } from '@/lib/r2';
+
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
 
@@ -71,16 +73,43 @@ export async function saveAppSettings(_: FormState, form: FormData): Promise<For
   if (!isAdmin) return { error: 'Only the owner can change this.' };
   const url = t(form, 'android_apk_url');
   if (url && !/^https:\/\/\S+$/i.test(url)) return { error: 'The download link must start with https://' };
+  const version = t(form, 'android_version').slice(0, 20);
+
+  // Expo's build links stop working after a few weeks, so keep our own copy of
+  // the app in GLE storage and send viewers there (glemovies.com/app/download).
+  let apkKey: string | null = null;
+  const { data: prev } = await sb.from('site_settings').select('key, value').in('key', ['android_apk_url', 'android_apk_key']);
+  const old = (k: string) => prev?.find((r) => r.key === k)?.value ?? null;
+  if (url && url === old('android_apk_url') && old('android_apk_key')) {
+    apkKey = old('android_apk_key');
+  } else if (url) {
+    try {
+      const res = await fetch(url, { redirect: 'follow' });
+      if (!res.ok) {
+        return { error: res.status === 404 || res.status === 403
+          ? 'That Expo link has expired or is wrong. Make a new build in Expo and paste its new link.'
+          : `Couldn’t download the app from that link (${res.status}).` };
+      }
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 1_000_000) return { error: 'That link doesn’t look like the app file (too small). Paste the .apk link from the Expo build.' };
+      apkKey = `app/GLE-Movies-${(version || 'latest').replace(/[^\w.-]/g, '')}-${Date.now()}.apk`;
+      await putObject(apkKey, buf, 'application/vnd.android.package-archive');
+    } catch (e) {
+      return { error: `Couldn’t copy the app to GLE storage: ${e instanceof Error ? e.message : 'unknown error'}` };
+    }
+  }
+
   const rows = [
     { key: 'android_apk_url', value: url || null },
-    { key: 'android_version', value: t(form, 'android_version').slice(0, 20) || null },
+    { key: 'android_apk_key', value: apkKey },
+    { key: 'android_version', value: version || null },
     { key: 'android_note', value: t(form, 'android_note').slice(0, 200) || null },
   ].map((r) => ({ ...r, updated_at: new Date().toISOString() }));
   const { error } = await sb.from('site_settings').upsert(rows, { onConflict: 'key' });
   if (error) return { error: error.message };
   revalidatePath('/app');
   revalidatePath('/admin/plans');
-  return { message: 'Saved. glemovies.com/app now uses this link.' };
+  return { message: apkKey ? 'Saved. The app is stored on GLE storage, so the download link keeps working.' : 'Saved.' };
 }
 
 /** Invite-friends reward: how many friends, how many days, how many times per account. */

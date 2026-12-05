@@ -135,6 +135,15 @@ export async function completeMultipart(key: string, uploadId: string, parts: { 
   await call(u.toString(), { method: 'POST', body, headers: { 'Content-Type': 'application/xml' } });
 }
 
+/** Stores a whole file in one go (fine up to a few hundred MB). */
+export async function putObject(key: string, body: ArrayBuffer, contentType: string) {
+  await call(objectUrl(key), {
+    method: 'PUT',
+    body,
+    headers: { 'Content-Type': contentType, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD' },
+  });
+}
+
 /** Removes a file (and a half-finished upload of it). Missing files are fine. */
 export async function deleteObject(key: string, uploadId?: string | null) {
   if (uploadId) {
