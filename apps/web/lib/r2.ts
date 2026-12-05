@@ -137,11 +137,17 @@ export async function completeMultipart(key: string, uploadId: string, parts: { 
 
 /** Stores a whole file in one go (fine up to a few hundred MB). */
 export async function putObject(key: string, body: ArrayBuffer, contentType: string) {
-  await call(objectUrl(key), {
-    method: 'PUT',
-    body,
-    headers: { 'Content-Type': contentType, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD' },
-  });
+  // A pre-signed link + a plain fetch, so the file's size (Content-Length)
+  // is sent with it; R2 refuses uploads without it.
+  const u = new URL(objectUrl(key));
+  u.searchParams.set('X-Amz-Expires', '900');
+  const signed = await aws().sign(u.toString(), { method: 'PUT', aws: { signQuery: true } });
+  const res = await fetch(signed.url, { method: 'PUT', body: new Uint8Array(body), headers: { 'Content-Type': contentType } });
+  if (!res.ok) {
+    const xml = await res.text().catch(() => '');
+    const code = /<Code>([^<]+)<\/Code>/.exec(xml)?.[1];
+    throw new Error(`Cloudflare storage: ${code ?? res.status}`);
+  }
 }
 
 /** Removes a file (and a half-finished upload of it). Missing files are fine. */
