@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { HelpLine } from '@/components/HelpLine';
 import { Header } from '@/components/Header';
 import { NewEpisodePopup } from '@/components/NewEpisodePopup';
+import { COMPANY } from '@/lib/site';
 import '@fontsource/bebas-neue/400.css';
 import '@fontsource-variable/inter';
 import './globals.css';
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main>{children}</main>
         <NewEpisodePopup />
         <footer className="site-footer">
-          <span>© {new Date().getFullYear()} GLE Movies · by Gamers Loft Entertainment</span>
+          <span>© {new Date().getFullYear()} GLE Movies · by {COMPANY}</span>
           <Link href="/plans">Plans</Link>
           <Link href="/app">Get the Android app</Link>
           <Link href="/terms">Terms</Link>

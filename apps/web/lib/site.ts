@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 
-export const COMPANY = 'Gamers Loft Entertainment';
+export const COMPANY = 'AS Fitness Technologies';
 export const BRAND = 'GLE Movies';
 export const ADDRESS = 'Munyonyo, Kampala, Uganda';
 export const LEGAL_UPDATED = '7 November 2026';
