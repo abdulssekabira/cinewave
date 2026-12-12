@@ -9,6 +9,7 @@ import {
 import { browserClient } from '@/lib/supabase/browser';
 import { markChatSeen } from '@/lib/chat-unread';
 import { postChatMedia } from '@/lib/chat-upload';
+import { PosterEditor } from './PosterEditor';
 import { setWebChatNotify } from './ChatNotifier';
 
 type Props = { initial: ChatMessage[]; userId: string | null; isAdmin: boolean; notify: boolean };
@@ -29,7 +30,16 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   const [full, setFull] = useState<ChatMessage | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [editing, setEditing] = useState<File | null>(null);
+
   // GLE Movies posts a poster or trailer (original quality); the text box is the caption.
+  // Pictures open the poster editor first so you can write on them.
+  function pick(file: File | undefined) {
+    if (!file || upload) return;
+    if (file.type.startsWith('image/') && file.type !== 'image/gif') setEditing(file);
+    else attach(file);
+  }
+
   async function attach(file: File | undefined) {
     if (!file || upload) return;
     setErr(null);
@@ -243,6 +253,13 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           <span className="chat-up-bar"><span style={{ width: `${upload.pct}%` }} /></span>
         </div>
       )}
+      {editing && (
+        <PosterEditor
+          file={editing}
+          onCancel={() => setEditing(null)}
+          onDone={(f) => { setEditing(null); attach(f); }}
+        />
+      )}
       {full && (
         <div className="chat-lightbox" onClick={() => setFull(null)} role="dialog" aria-label="Picture">
           <img src={chatMediaPath(full.id)} alt={full.body || 'Poster'} />
@@ -262,7 +279,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
                 hidden
-                onChange={(e) => attach(e.target.files?.[0])}
+                onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }}
               />
               <button type="button" className="chat-icon" onClick={() => fileRef.current?.click()} disabled={Boolean(upload)} title="Post a poster or trailer" aria-label="Post a poster or trailer">📎</button>
             </>

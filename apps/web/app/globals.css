@@ -1024,3 +1024,20 @@ textarea.input { height: auto; padding: 10px 14px; resize: vertical; line-height
 
 .popup-poster { aspect-ratio: auto; max-height: 60vh; object-fit: contain; background: #000; }
 video.popup-img { object-fit: contain; background: #000; }
+
+/* poster editor (write on a poster before posting) */
+.pe-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.92); overflow-y: auto; padding: 14px; }
+.pe { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.pe-stage { position: relative; --pe-w: min(532px, calc(100vw - 28px)); width: var(--pe-w); align-self: center; touch-action: none; user-select: none; }
+.pe-stage img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.pe-text { position: absolute; transform: translate(-50%, -50%); white-space: pre; text-align: center; line-height: 1.05; padding: .15em .4em; cursor: grab; border: 1px dashed transparent; }
+.pe-text.on { border-color: rgba(255,255,255,.7); }
+.pe-tools { background: var(--surface); border-radius: var(--radius-lg); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pe-tools textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 16px var(--font-body); resize: vertical; }
+.pe-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pe-color { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; }
+.pe-color.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.pe-band { font-size: 14px; color: var(--text-muted); display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.pe-size { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text-muted); }
+.pe-size input { flex: 1; }
+.pe-actions { justify-content: flex-end; padding-bottom: 20px; }
