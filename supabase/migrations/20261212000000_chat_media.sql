@@ -1,0 +1,4 @@
+-- Applied via the Supabase connector as "chat_media":
+-- chat_messages.media_key/media_type/media_w/media_h/media_size, relaxed chat_body_len
+-- (a picture or video may have no caption), and send_chat_media() for admins only.
+-- Files live in R2 under chat/; /api/chat/media/<id> redirects to a signed original.

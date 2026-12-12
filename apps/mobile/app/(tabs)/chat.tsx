@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  ActivityIndicator, Alert, FlatList, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  banFromChat, CHAT_BADGE, chatColor, chatTime, clearChat, deleteChatMessage, getChat, getChatNotify,
+  banFromChat, CHAT_BADGE, chatColor, chatMediaPath, chatTime, clearChat, deleteChatMessage, getChat, getChatNotify,
   reportChat, sendChat, setChatNotify, subscribeChat, type ChatMessage,
 } from '@cinewave/shared';
 import { Button } from '@/components/ui';
@@ -29,6 +31,7 @@ export default function Chat() {
   const [shown, setShown] = useState<Set<number>>(new Set());
   const [admin, setAdmin] = useState(false);
   const [notify, setNotify] = useState(false);
+  const [open, setOpen] = useState<ChatMessage | null>(null);
   const list = useRef<FlatList<ChatMessage>>(null);
 
   // Keep the typing box above the keyboard. Some phones shrink the screen for
@@ -138,14 +141,33 @@ export default function Chat() {
             {b && <Text style={[st.badge, { backgroundColor: b.bg, color: b.fg }]}>{b.label}</Text>}
             <Text style={st.time}>{chatTime(m.created_at)}</Text>
           </View>
-          <Pressable
-            onPress={() => hidden && setShown((s) => new Set(s).add(m.id))}
-            onLongPress={() => options(m)}
-            delayLongPress={350}
-            style={[st.bubble, mine && st.bubbleMe, hidden && st.spoiler]}
-          >
-            <Text style={hidden ? st.spoilerText : st.body}>{hidden ? '⚠ Spoiler · tap to show' : m.body}</Text>
-          </Pressable>
+          {m.media_key ? (
+            <Pressable onPress={() => setOpen(m)} onLongPress={() => options(m)} delayLongPress={350} style={st.media}>
+              {m.media_type === 'image' ? (
+                <Image
+                  source={{ uri: SITE + chatMediaPath(m.id) }}
+                  style={{ width: '100%', aspectRatio: m.media_w && m.media_h ? Math.max(0.5, Math.min(2, m.media_w / m.media_h)) : 2 / 3 }}
+                  contentFit="cover"
+                  transition={150}
+                />
+              ) : (
+                <View style={[st.videoTile, { aspectRatio: m.media_w && m.media_h ? Math.max(0.56, Math.min(2, m.media_w / m.media_h)) : 16 / 9 }]}>
+                  <Ionicons name="play-circle" size={56} color="#fff" />
+                  <Text style={st.videoText}>Play trailer</Text>
+                </View>
+              )}
+              {m.body ? <Text style={[st.body, { padding: 10 }]}>{m.body}</Text> : null}
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => hidden && setShown((s) => new Set(s).add(m.id))}
+              onLongPress={() => options(m)}
+              delayLongPress={350}
+              style={[st.bubble, mine && st.bubbleMe, hidden && st.spoiler]}
+            >
+              <Text style={hidden ? st.spoilerText : st.body}>{hidden ? '⚠ Spoiler · tap to show' : m.body}</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     );
@@ -212,11 +234,37 @@ export default function Chat() {
           </View>
         )}
       </View>
+      <Modal visible={open !== null} animationType="fade" onRequestClose={() => setOpen(null)} supportedOrientations={['portrait', 'landscape']}>
+        {open && <MediaViewer m={open} onClose={() => setOpen(null)} />}
+      </Modal>
     </SafeAreaView>
   );
 }
 
+/** Full-screen poster or trailer, in original quality. */
+function MediaViewer({ m, onClose }: { m: ChatMessage; onClose: () => void }) {
+  const uri = SITE + chatMediaPath(m.id);
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
+      {m.media_type === 'video' ? <Trailer uri={uri} /> : <Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" />}
+      {m.body ? <Text style={[st.body, { padding: 14, textAlign: 'center' }]}>{m.body}</Text> : null}
+      <Pressable onPress={onClose} style={st.close} accessibilityLabel="Close">
+        <Ionicons name="close" size={26} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
+function Trailer({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => { p.play(); });
+  return <VideoView player={player} style={{ width: '100%', aspectRatio: 16 / 9 }} nativeControls contentFit="contain" />;
+}
+
 const st = StyleSheet.create({
+  media: { marginTop: 3, width: 260, borderRadius: 14, borderTopLeftRadius: 4, overflow: 'hidden', backgroundColor: colors.surface },
+  videoTile: { width: '100%', backgroundColor: '#111', alignItems: 'center', justifyContent: 'center' },
+  videoText: { color: '#fff', fontFamily: F.semibold, fontSize: 13, marginTop: 4 },
+  close: { position: 'absolute', top: 44, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, gap: 6 },
   title: { color: colors.text, fontFamily: F.bold, fontSize: 24 },
   sub: { color: colors.ok, fontFamily: F.medium, fontSize: 12, marginTop: 1 },

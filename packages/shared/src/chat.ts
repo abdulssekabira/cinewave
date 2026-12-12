@@ -11,10 +11,18 @@ export interface ChatMessage {
   spoiler: boolean;
   created_at: string;
   deleted_at: string | null;
+  /** Posters and trailers posted by GLE Movies (original quality). */
+  media_key?: string | null;
+  media_type?: 'image' | 'video' | null;
+  media_w?: number | null;
+  media_h?: number | null;
 }
 
+/** Address of a chat picture or video (redirects to the stored original). */
+export const chatMediaPath = (id: number) => `/api/chat/media/${id}`;
+
 export const CHAT_ROOM = 'general';
-const COLS = 'id, user_id, author, badge, body, spoiler, created_at, deleted_at';
+const COLS = 'id, user_id, author, badge, body, spoiler, created_at, deleted_at, media_key, media_type, media_w, media_h';
 
 export const CHAT_BADGE: Record<string, { label: string; bg: string; fg: string }> = {
   admin: { label: 'ADMIN', bg: '#e5192e', fg: '#fff' },

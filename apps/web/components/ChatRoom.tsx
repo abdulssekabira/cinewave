@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  banFromChat, CHAT_BADGE, chatColor, chatTime, clearChat, deleteChatMessage, getChat, reportChat,
+  banFromChat, CHAT_BADGE, chatColor, chatMediaPath, chatTime, clearChat, deleteChatMessage, getChat, reportChat,
   sendChat, setChatNotify, subscribeChat, type ChatMessage,
 } from '@cinewave/shared';
 import { browserClient } from '@/lib/supabase/browser';
 import { markChatSeen } from '@/lib/chat-unread';
+import { postChatMedia } from '@/lib/chat-upload';
 import { setWebChatNotify } from './ChatNotifier';
 
 type Props = { initial: ChatMessage[]; userId: string | null; isAdmin: boolean; notify: boolean };
@@ -24,6 +25,25 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   const [menu, setMenu] = useState<number | null>(null);
   const [notify, setNotify] = useState(notifyInit);
   const [older, setOlder] = useState(initial.length >= 80);
+  const [upload, setUpload] = useState<{ name: string; pct: number } | null>(null);
+  const [full, setFull] = useState<ChatMessage | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // GLE Movies posts a poster or trailer (original quality); the text box is the caption.
+  async function attach(file: File | undefined) {
+    if (!file || upload) return;
+    setErr(null);
+    setUpload({ name: file.name, pct: 0 });
+    try {
+      await postChatMedia(file, text.trim(), (pct) => setUpload({ name: file.name, pct }));
+      setText(''); stick.current = true;
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Upload failed.');
+    } finally {
+      setUpload(null);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
   const list = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -156,14 +176,39 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
                   <small>{chatTime(m.created_at)}</small>
                 </div>
                 <div className="chat-bubble-row">
-                  <button
-                    type="button"
-                    className={`chat-bubble${hidden ? ' spoiler' : ''}`}
-                    onClick={() => hidden && setShown((s) => new Set(s).add(m.id))}
-                    tabIndex={hidden ? 0 : -1}
-                  >
-                    {hidden ? '⚠ Spoiler · tap to show' : m.body}
-                  </button>
+                  {m.media_key ? (
+                    <div className="chat-media">
+                      {m.media_type === 'video' ? (
+                        <video
+                          src={chatMediaPath(m.id)}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          style={m.media_w && m.media_h ? { aspectRatio: `${m.media_w} / ${m.media_h}` } : undefined}
+                        />
+                      ) : (
+                        <button type="button" className="chat-pic" onClick={() => setFull(m)} aria-label="Open picture">
+                          <img
+                            src={chatMediaPath(m.id)}
+                            alt={m.body || 'Poster'}
+                            loading="lazy"
+                            width={m.media_w ?? undefined}
+                            height={m.media_h ?? undefined}
+                          />
+                        </button>
+                      )}
+                      {m.body && <div className="chat-caption">{m.body}</div>}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`chat-bubble${hidden ? ' spoiler' : ''}`}
+                      onClick={() => hidden && setShown((s) => new Set(s).add(m.id))}
+                      tabIndex={hidden ? 0 : -1}
+                    >
+                      {hidden ? '⚠ Spoiler · tap to show' : m.body}
+                    </button>
+                  )}
                   {userId && (!mine || isAdmin) && (
                     <span className="chat-more">
                       <button type="button" aria-label="Message options" onClick={() => setMenu(menu === m.id ? null : m.id)}>⋯</button>
@@ -189,15 +234,42 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
         })}
       </div>
 
+      {upload && (
+        <div className="chat-uploading" role="status">
+          Posting {upload.name} · {Math.round(upload.pct)}%
+          <span className="chat-up-bar"><span style={{ width: `${upload.pct}%` }} /></span>
+        </div>
+      )}
+      {full && (
+        <div className="chat-lightbox" onClick={() => setFull(null)} role="dialog" aria-label="Picture">
+          <img src={chatMediaPath(full.id)} alt={full.body || 'Poster'} />
+          <div className="chat-lightbox-bar" onClick={(e) => e.stopPropagation()}>
+            <a href={chatMediaPath(full.id)} target="_blank" rel="noreferrer" className="btn btn-gray btn-small">Open original</a>
+            <button type="button" className="btn btn-gray btn-small" onClick={() => setFull(null)}>Close</button>
+          </div>
+        </div>
+      )}
       {err && <div className="form-msg error chat-err" role="alert" onClick={() => setErr(null)}>{err}</div>}
       {userId ? (
         <form className="chat-input" onSubmit={send}>
+          {isAdmin && (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
+                hidden
+                onChange={(e) => attach(e.target.files?.[0])}
+              />
+              <button type="button" className="chat-icon" onClick={() => fileRef.current?.click()} disabled={Boolean(upload)} title="Post a poster or trailer" aria-label="Post a poster or trailer">📎</button>
+            </>
+          )}
           <button type="button" className={`chat-icon${spoiler ? ' on' : ''}`} onClick={() => setSpoiler((s) => !s)} title="Mark as spoiler" aria-pressed={spoiler}>🙈</button>
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={500}
-            placeholder={spoiler ? 'Spoiler message (hidden until tapped)…' : 'Message GLE Chat…'}
+            placeholder={spoiler ? 'Spoiler message (hidden until tapped)…' : isAdmin ? 'Message, or a caption then 📎…' : 'Message GLE Chat…'}
             aria-label="Message"
           />
           <button className="chat-icon send" disabled={busy || !text.trim()} aria-label="Send">➤</button>
