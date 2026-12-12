@@ -15,6 +15,8 @@ import { Button } from '@/components/ui';
 import { authHeaders, SITE } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { markChatSeen, setOnChat } from '@/lib/chatUnread';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CHAT_POST_SEEN } from '@/components/ChatPostPopup';
 import { registerChatPush } from '@/lib/notify';
 import { supabase } from '@/lib/supabase';
 import { colors, F, radius } from '@/lib/theme';
@@ -63,7 +65,10 @@ export default function Chat() {
     return () => { setOnChat(false); setFocused(false); };
   }, [load]));
   // What's on screen while the Chat tab is open counts as read (clears the badge).
-  useEffect(() => { const last = msgs?.[msgs.length - 1]; if (focused && last) markChatSeen(last.id); }, [msgs, focused]);
+  useEffect(() => {
+    const last = msgs?.[msgs.length - 1];
+    if (focused && last) { markChatSeen(last.id); AsyncStorage.setItem(CHAT_POST_SEEN, String(last.id)).catch(() => {}); }
+  }, [msgs, focused]);
 
   useEffect(() => subscribeChat(supabase, {
     presenceKey: uid ?? undefined,

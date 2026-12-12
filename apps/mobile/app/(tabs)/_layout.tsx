@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from '@/components/ui';
 import { badgeText } from '@cinewave/shared';
 import { useChatUnread } from '@/lib/chatUnread';
+import { ChatPostPopup } from '@/components/ChatPostPopup';
 import { colors, F } from '@/lib/theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
@@ -18,6 +19,8 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const unread = useChatUnread();
   return (
+    <>
+    <ChatPostPopup />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -50,5 +53,6 @@ export default function TabLayout() {
         />
       ))}
     </Tabs>
+    </>
   );
 }

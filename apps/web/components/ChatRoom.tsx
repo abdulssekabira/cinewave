@@ -78,7 +78,10 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   }), [sb, userId]);
 
   // Everything shown here counts as read (clears the menu badge).
-  useEffect(() => { const last = msgs[msgs.length - 1]; if (last) markChatSeen(last.id); }, [msgs]);
+  useEffect(() => {
+    const last = msgs[msgs.length - 1];
+    if (last) { markChatSeen(last.id); try { localStorage.setItem('gle:chatPostSeen', String(last.id)); } catch { /* private mode */ } }
+  }, [msgs]);
 
   // Stay at the bottom unless the viewer scrolled up to read older messages.
   useLayoutEffect(() => {

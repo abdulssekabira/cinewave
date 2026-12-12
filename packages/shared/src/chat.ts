@@ -146,3 +146,15 @@ export async function latestChatId(sb: SupabaseClient): Promise<number> {
 }
 
 export const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
+
+/**
+ * The newest post by GLE Movies (admin) in the chat from the last 3 days,
+ * for the "New in GLE Chat" pop-up when people open the app or website.
+ */
+export async function latestAdminPost(sb: SupabaseClient): Promise<ChatMessage | null> {
+  const { data } = await sb.from('chat_messages').select(COLS)
+    .eq('room', CHAT_ROOM).eq('badge', 'admin').is('deleted_at', null)
+    .gt('created_at', new Date(Date.now() - 3 * 864e5).toISOString())
+    .order('id', { ascending: false }).limit(1).maybeSingle();
+  return (data as ChatMessage | null) ?? null;
+}
