@@ -31,6 +31,8 @@ type Hud = { icon: keyof typeof Ionicons.glyphMap; label: string; value?: number
  *  - tap = show/hide controls; lock button blocks accidental touches
  *  - opens sideways; rotate button switches between sideways and upright
  */
+const BRAND_RED = '#e5192e';
+
 export function GlePlayer({
   player,
   title,
@@ -394,6 +396,18 @@ export function GlePlayer({
         </View>
       )}
 
+      {/* GLE MOVIES (full screen only): big when paused, faint corner mark while playing */}
+      {landscape && !playing && controlsOn && (
+        <View style={[s.brandBig, { top: insets.top + 64, left: Math.max(insets.left, 16) + 46 }]} pointerEvents="none">
+          <Text style={[s.brand, { fontSize: 34 }]}><Text style={{ color: BRAND_RED }}>GLE</Text> MOVIES</Text>
+        </View>
+      )}
+      {landscape && !controlsOn && (
+        <View style={[s.watermark, { right: Math.max(insets.right, 16) + 4, bottom: Math.max(insets.bottom, 12) + 4 }]} pointerEvents="none">
+          <Text style={[s.brand, { fontSize: 15, color: 'rgba(255,255,255,0.32)' }]}><Text style={{ color: 'rgba(229,25,46,0.45)' }}>GLE</Text> MOVIES</Text>
+        </View>
+      )}
+
       {seekPreview !== null && (
         <View style={s.hudWrap} pointerEvents="none">
           <View style={s.hud}><Text style={s.seekText}>{clock(seekPreview)} / {clock(duration)}</Text></View>
@@ -415,6 +429,9 @@ export function GlePlayer({
                 </Text>
               ) : null}
             </View>
+            {landscape && playing && (
+              <Text style={[s.brand, { fontSize: 17, marginRight: 6 }]} accessible={false}><Text style={{ color: BRAND_RED }}>GLE</Text> MOVIES</Text>
+            )}
             <Pressable onPress={nextAspect} accessibilityLabel={`Picture shape: ${ASPECTS[aspect]}. Tap to change`} hitSlop={10} style={s.iconBtn}>
               <Text style={s.aspectText}>{ASPECT_SHORT[aspect]}</Text>
             </Pressable>
@@ -515,6 +532,9 @@ const s = StyleSheet.create({
   },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
   title: { color: '#fff', fontFamily: F.bold, fontSize: 16 },
+  brand: { color: '#fff', fontFamily: F.extrabold, letterSpacing: -0.3, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8 },
+  brandBig: { position: 'absolute' },
+  watermark: { position: 'absolute' },
   sub: { color: 'rgba(255,255,255,0.85)', fontFamily: F.semibold, fontSize: 12.5, marginTop: 1 },
   middle: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 46 },
   play: { width: 74, height: 74, borderRadius: 37, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)' },

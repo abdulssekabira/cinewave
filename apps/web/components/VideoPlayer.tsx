@@ -535,12 +535,16 @@ export function VideoPlayer({
       )}
 
       {buffering && playing && src && <div className="player-spin" aria-label="Loading" />}
+      {/* Faint mark in the corner the whole time (also shows on screen recordings) */}
+      {src && <div className="player-watermark" aria-hidden="true"><b>GLE</b> MOVIES</div>}
       {src && <TimedOverlay signedIn={signedIn} raised={!idle} loginHref={`/login?next=/watch/${title.slug}`} />}
       {ads && <AdLowerThird plan={ads} time={time} playing={playing} titleId={title.id} raised={!idle} />}
 
       <div className="player-overlay">
         <div className="player-top">
+          {/* Paused: big GLE MOVIES above the film's name */}
           <div style={{ visibility: showInfo ? 'visible' : 'hidden' }}>
+            <div className="player-brand big" aria-hidden="true"><b>GLE</b> MOVIES</div>
             <h1 className="player-title">{title.title}</h1>
             {title.vj_name && <div className="player-vj">{vjLabel(title.vj_name)}</div>}
             {episode && (
@@ -559,9 +563,13 @@ export function VideoPlayer({
               </div>
             )}
           </div>
-          <button className="ctrl" onClick={fullscreen} aria-label="Full screen" style={{ alignSelf: 'flex-start' }}>
-            <ExpandIcon size={26} />
-          </button>
+          <div className="player-top-right">
+            {/* Playing with controls showing (tap / mouse move): small logo */}
+            {!showInfo && <div className="player-brand small" aria-hidden="true"><b>GLE</b> MOVIES</div>}
+            <button className="ctrl" onClick={fullscreen} aria-label="Full screen">
+              <ExpandIcon size={26} />
+            </button>
+          </div>
         </div>
 
         {showInfo && title.synopsis && <p className="player-synopsis">{title.synopsis}</p>}
