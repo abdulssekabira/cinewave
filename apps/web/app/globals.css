@@ -1041,3 +1041,15 @@ video.popup-img { object-fit: contain; background: #000; }
 .pe-size { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text-muted); }
 .pe-size input { flex: 1; }
 .pe-actions { justify-content: flex-end; padding-bottom: 20px; }
+
+/* Admin films: live search with suggestions */
+.fl-filters { flex-wrap: wrap; }
+.fl-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.fl-search .input { width: 100%; }
+.fl-suggest { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); list-style: none; margin: 0; padding: 4px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.fl-suggest a { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; color: var(--text); }
+.fl-suggest a.on, .fl-suggest a:hover { background: var(--surface); }
+.fl-suggest b { display: block; font-size: 14px; }
+.fl-suggest small { color: var(--text-faint); font-size: 12px; }
+.fl-sthumb { width: 30px; height: 44px; border-radius: 4px; overflow: hidden; background: var(--surface); flex: none; }
+.fl-sthumb img { width: 100%; height: 100%; object-fit: cover; }
