@@ -1064,3 +1064,4 @@ video.popup-img { object-fit: contain; background: #000; }
 .player-watermark b { color: rgba(229,25,46,.45); font-weight: 400; }
 .player:not(.idle) .player-watermark { opacity: 0; } /* controls showing: the bigger logo takes over */
 .player.compact .player-brand.big { font-size: 26px; margin-bottom: 6px; }
+.chat-views { color: var(--ok) !important; font-weight: 600; }

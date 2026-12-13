@@ -158,3 +158,15 @@ export async function latestAdminPost(sb: SupabaseClient): Promise<ChatMessage |
     .order('id', { ascending: false }).limit(1).maybeSingle();
   return (data as ChatMessage | null) ?? null;
 }
+
+/** Records that this viewer has seen the chat up to message `lastId` (for "seen by" counts). */
+export async function markChatSeenOnServer(sb: SupabaseClient, viewerId: string, lastId: number) {
+  if (!lastId) return;
+  await sb.rpc('mark_chat_seen', { p_viewer: viewerId, p_last_id: lastId });
+}
+
+/** Admin only: message id → how many different people have seen it. */
+export async function getChatPostViews(sb: SupabaseClient): Promise<Map<number, number>> {
+  const { data } = await sb.rpc('chat_post_views');
+  return new Map(((data ?? []) as { message_id: number; viewers: number }[]).map((r) => [Number(r.message_id), Number(r.viewers)]));
+}

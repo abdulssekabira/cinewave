@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { chatMediaPath, latestAdminPost, type ChatMessage } from '@cinewave/shared';
+import { chatMediaPath, latestAdminPost, markChatSeenOnServer, type ChatMessage } from '@cinewave/shared';
 import { browserClient } from '@/lib/supabase/browser';
+import { viewerId } from '@/lib/viewer-id';
 
 const KEY = 'gle:chatPostSeen';
 const seen = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
@@ -23,6 +24,9 @@ export function ChatPostPopup() {
       if (!alive || !p || p.id <= seen()) return;
       if (document.querySelector('.popup-back')) return; // a new-episode pop-up is already open
       setPost(p);
+      const sb = browserClient();
+      const { data } = await sb.auth.getUser();
+      if (!(await sb.rpc('has_role', { r: 'admin' })).data) markChatSeenOnServer(sb, viewerId(data.user?.id ?? null), p.id).catch(() => {});
     }, 1500);
     return () => { alive = false; clearTimeout(t); };
   }, [path]);

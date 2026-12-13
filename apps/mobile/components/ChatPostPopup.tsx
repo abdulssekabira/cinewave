@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { chatMediaPath, latestAdminPost, type ChatMessage } from '@cinewave/shared';
+import { chatMediaPath, latestAdminPost, markChatSeenOnServer, type ChatMessage } from '@cinewave/shared';
+import { viewerId } from '@/lib/viewerId';
 import { Button } from '@/components/ui';
 import { SITE } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
@@ -22,7 +23,13 @@ export function ChatPostPopup() {
     const p = await latestAdminPost(supabase).catch(() => null);
     if (!p) return;
     const seen = Number(await AsyncStorage.getItem(CHAT_POST_SEEN).catch(() => null)) || 0;
-    if (p.id > seen) setPost(p);
+    if (p.id > seen) {
+      setPost(p);
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id ?? null;
+      const isAdmin = uid ? Boolean((await supabase.rpc('has_role', { r: 'admin' })).data) : false;
+      if (!isAdmin) viewerId(uid).then((v) => markChatSeenOnServer(supabase, v, p.id)).catch(() => {});
+    }
   }, [path]);
 
   useEffect(() => {

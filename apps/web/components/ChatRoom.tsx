@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   banFromChat, CHAT_BADGE, chatColor, chatMediaPath, chatTime, clearChat, deleteChatMessage, getChat, reportChat,
-  sendChat, setChatNotify, subscribeChat, type ChatMessage,
+  sendChat, setChatNotify, subscribeChat, type ChatMessage, getChatPostViews, markChatSeenOnServer,
 } from '@cinewave/shared';
 import { browserClient } from '@/lib/supabase/browser';
 import { markChatSeen } from '@/lib/chat-unread';
 import { postChatMedia } from '@/lib/chat-upload';
+import { viewerId } from '@/lib/viewer-id';
 import { PosterEditor } from './PosterEditor';
 import { setWebChatNotify } from './ChatNotifier';
 
@@ -88,10 +89,25 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   }), [sb, userId]);
 
   // Everything shown here counts as read (clears the menu badge).
+  const seenSent = useRef(0);
   useEffect(() => {
     const last = msgs[msgs.length - 1];
     if (last) { markChatSeen(last.id); try { localStorage.setItem('gle:chatPostSeen', String(last.id)); } catch { /* private mode */ } }
-  }, [msgs]);
+    if (last && last.id > seenSent.current && !isAdmin) {
+      seenSent.current = last.id;
+      markChatSeenOnServer(sb, viewerId(userId), last.id).catch(() => {});
+    }
+  }, [msgs, isAdmin, sb, userId]);
+
+  // You (admin) see how many people have seen each of your posts.
+  const [views, setViews] = useState<Map<number, number>>(new Map());
+  useEffect(() => {
+    if (!isAdmin) return;
+    const load = () => getChatPostViews(sb).then(setViews).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [isAdmin, sb]);
 
   // Stay at the bottom unless the viewer scrolled up to read older messages.
   useLayoutEffect(() => {
@@ -187,6 +203,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
                   {mine ? 'You' : m.author}
                   {b && <span className="chat-badge" style={{ background: b.bg, color: b.fg }}>{b.label}</span>}
                   <small>{chatTime(m.created_at)}</small>
+                  {isAdmin && m.badge === 'admin' && <small className="chat-views" title="Different people who have seen this">👁 {views.get(m.id) ?? 0}</small>}
                 </div>
                 <div className="chat-bubble-row">
                   {m.media_key ? (

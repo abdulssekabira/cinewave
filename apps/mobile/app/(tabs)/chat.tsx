@@ -9,7 +9,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   banFromChat, CHAT_BADGE, chatColor, chatMediaPath, chatTime, clearChat, deleteChatMessage, getChat, getChatNotify,
-  reportChat, sendChat, setChatNotify, subscribeChat, type ChatMessage,
+  reportChat, sendChat, setChatNotify, subscribeChat, type ChatMessage, getChatPostViews, markChatSeenOnServer,
 } from '@cinewave/shared';
 import { Button } from '@/components/ui';
 import { authHeaders, SITE } from '@/lib/api';
@@ -18,6 +18,7 @@ import { markChatSeen, setOnChat } from '@/lib/chatUnread';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CHAT_POST_SEEN } from '@/components/ChatPostPopup';
 import { registerChatPush } from '@/lib/notify';
+import { viewerId } from '@/lib/viewerId';
 import { supabase } from '@/lib/supabase';
 import { colors, F, radius } from '@/lib/theme';
 
@@ -68,7 +69,22 @@ export default function Chat() {
   useEffect(() => {
     const last = msgs?.[msgs.length - 1];
     if (focused && last) { markChatSeen(last.id); AsyncStorage.setItem(CHAT_POST_SEEN, String(last.id)).catch(() => {}); }
-  }, [msgs, focused]);
+    if (focused && last && last.id > seenSent.current && !admin) {
+      seenSent.current = last.id;
+      viewerId(uid).then((v) => markChatSeenOnServer(supabase, v, last.id)).catch(() => {});
+    }
+  }, [msgs, focused, admin, uid]);
+  const seenSent = useRef(0);
+
+  // You (admin) see how many people have seen each of your posts.
+  const [views, setViews] = useState<Map<number, number>>(new Map());
+  useEffect(() => {
+    if (!admin || !focused) return;
+    const load = () => getChatPostViews(supabase).then(setViews).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, [admin, focused]);
 
   useEffect(() => subscribeChat(supabase, {
     presenceKey: uid ?? undefined,
@@ -145,6 +161,7 @@ export default function Chat() {
             <Text style={st.name}>{mine ? 'You' : m.author}</Text>
             {b && <Text style={[st.badge, { backgroundColor: b.bg, color: b.fg }]}>{b.label}</Text>}
             <Text style={st.time}>{chatTime(m.created_at)}</Text>
+            {admin && m.badge === 'admin' ? <Text style={[st.time, { color: colors.ok, fontFamily: F.semibold }]}>👁 {views.get(m.id) ?? 0}</Text> : null}
           </View>
           {m.media_key ? (
             <Pressable onPress={() => setOpen(m)} onLongPress={() => options(m)} delayLongPress={350} style={st.media}>

@@ -1,0 +1,3 @@
+-- Applied via the Supabase connector as "chat_views":
+-- chat_seen (viewer, day, last_id, signed_in), mark_chat_seen() for everyone (admins not counted),
+-- chat_post_views() and chat_daily_viewers() for admins.

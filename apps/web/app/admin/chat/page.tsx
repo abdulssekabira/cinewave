@@ -12,11 +12,18 @@ type Ban = { user_id: string; author: string; until: string | null; reason: stri
 
 export default async function ChatAdmin() {
   const { sb } = await requireAdmin();
-  const [{ count }, rep, bans] = await Promise.all([
+  const [{ count }, rep, bans, daily, postViews, posts] = await Promise.all([
     sb.from('chat_messages').select('id', { count: 'exact', head: true }).is('deleted_at', null),
     sb.rpc('admin_chat_reports'),
     sb.rpc('admin_chat_bans'),
+    sb.rpc('chat_daily_viewers', { p_days: 14 }),
+    sb.rpc('chat_post_views'),
+    sb.from('chat_messages').select('id, body, media_type, created_at').eq('badge', 'admin').is('deleted_at', null)
+      .order('id', { ascending: false }).limit(15),
   ]);
+  const days = (daily.data ?? []) as { day: string; viewers: number; signed_in: number }[];
+  const seen = new Map(((postViews.data ?? []) as { message_id: number; viewers: number }[]).map((r) => [Number(r.message_id), Number(r.viewers)]));
+  const mine = (posts.data ?? []) as { id: number; body: string; media_type: string | null; created_at: string }[];
   const reported = (rep.data ?? []) as Reported[];
   const banned = (bans.data ?? []) as Ban[];
 
@@ -28,6 +35,47 @@ export default async function ChatAdmin() {
         and each person can send one message every 3 seconds. You can also delete messages and mute people straight from
         the <Link href="/chat">chat</Link> (tap ⋯ next to a message).
       </p>
+
+      <section className="a-card">
+        <h2>Who’s looking</h2>
+        <p className="a-muted">Different people who opened the chat or saw a “New in GLE Chat” pop-up each day (you aren’t counted).</p>
+        {!days.length ? <p className="a-muted">Nobody yet. Counting started on 13 Dec.</p> : (
+          <div className="a-table-wrap">
+            <table className="a-table">
+              <thead><tr><th>Day</th><th>People</th><th>Signed in</th><th>Visitors</th></tr></thead>
+              <tbody>
+                {days.map((d) => (
+                  <tr key={d.day}>
+                    <td>{new Date(d.day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</td>
+                    <td><b>{d.viewers}</b></td><td>{d.signed_in}</td><td>{Number(d.viewers) - Number(d.signed_in)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {mine.length > 0 && (
+          <>
+            <h3 style={{ marginTop: 18 }}>Your latest posts</h3>
+            <div className="a-table-wrap">
+              <table className="a-table">
+                <thead><tr><th>Post</th><th>Seen by</th></tr></thead>
+                <tbody>
+                  {mine.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <b>{p.media_type === 'video' ? '🎬 Trailer' : p.media_type === 'image' ? '🖼 Poster' : '💬 Message'}</b>
+                        <small className="a-muted">{p.body ? p.body.slice(0, 80) : '—'} · {timeAgo(p.created_at)}</small>
+                      </td>
+                      <td><b>👁 {seen.get(p.id) ?? 0}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="a-card">
         <h2>Clear the chat</h2>
