@@ -99,3 +99,16 @@ export function isAdultRating(rating: string | null | undefined): boolean {
 
 export const ADULT_WARNING =
   'This title is rated 18+. It contains content that is only suitable for adults, such as strong violence, sexual scenes or bad language.';
+
+/** Whole days left until `end` (0 on the last day; null if no end date). */
+export function daysLeft(end: string | null | undefined, now = Date.now()): number | null {
+  if (!end) return null;
+  return Math.max(0, Math.ceil((new Date(end).getTime() - now) / 864e5));
+}
+
+/** "30 days left", "1 day left", "Ends today". */
+export function daysLeftText(end: string | null | undefined): string | null {
+  const d = daysLeft(end);
+  if (d === null) return null;
+  return d === 0 ? 'Ends today' : `${d} day${d === 1 ? '' : 's'} left`;
+}

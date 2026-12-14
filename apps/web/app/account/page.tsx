@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getActiveSubscription, getProfile, PLAN_LABEL } from '@cinewave/shared';
+import { daysLeft, daysLeftText, getActiveSubscription, getProfile, PLAN_LABEL } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { ProfileForm } from '@/components/ProfileForm';
 import { signOut } from '@/app/login/actions';
@@ -49,6 +49,13 @@ export default async function AccountPage() {
 
       <section className="panel">
         <h2>Membership</h2>
+        {sub?.current_period_end && (
+          <div className={`days-left${(daysLeft(sub.current_period_end) ?? 99) <= 3 ? ' low' : ''}`}>
+            <b>{daysLeft(sub.current_period_end)}</b>
+            <span>{daysLeft(sub.current_period_end) === 1 ? 'day' : 'days'} left on {PLAN_LABEL[sub.plan_id]}</span>
+            <small>{daysLeftText(sub.current_period_end) === 'Ends today' ? 'Ends today' : `until ${renews}`}</small>
+          </div>
+        )}
         <dl className="kv">
           <dt>Plan</dt>
           <dd>{sub ? PLAN_LABEL[sub.plan_id] : 'Free (with ads)'}</dd>

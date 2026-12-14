@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatPrice, getActiveSubscription, getPlans, getProfile, periodShort, PLAN_LABEL } from '@cinewave/shared';
+import { daysLeft, formatPrice, getActiveSubscription, getPlans, getProfile, periodShort, PLAN_LABEL } from '@cinewave/shared';
 import { Button, ErrorState, Loading, ScreenTitle, type IconName } from '@/components/ui';
 import { HelpLine } from '@/components/HelpLine';
 import { useAuth } from '@/lib/auth';
@@ -83,11 +83,19 @@ export default function Profile() {
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{data.name ?? 'GLE Movies member'}</Text>
               <Text style={styles.email}>{data.username ? `@${data.username} · ` : ''}{session.user.email}</Text>
-              {data.sub?.current_period_end && (
-                <Text style={styles.email}>
-                  {PLAN_LABEL[current]} active until {new Date(data.sub.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-                </Text>
-              )}
+              {data.sub?.current_period_end && (() => {
+                const d = daysLeft(data.sub.current_period_end) ?? 0;
+                return (
+                  <>
+                    <Text style={[styles.daysLeft, d <= 3 && { color: '#e5192e' }]}>
+                      {d === 0 ? 'Ends today' : `${d} ${d === 1 ? 'day' : 'days'} left`}
+                    </Text>
+                    <Text style={styles.email}>
+                      {PLAN_LABEL[current]} until {new Date(data.sub.current_period_end).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </Text>
+                  </>
+                );
+              })()}
             </View>
             <View style={styles.planPill}><Text style={styles.planPillText}>{PLAN_LABEL[current]}</Text></View>
           </View>
@@ -161,6 +169,7 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
+  daysLeft: { color: colors.ok, fontFamily: F.bold, fontSize: 15, marginTop: 4 },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18,
     backgroundColor: colors.raised, borderRadius: radius.lg, marginBottom: 26,
