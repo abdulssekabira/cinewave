@@ -202,6 +202,13 @@ export async function deleteRights(rightsId: string, titleId: string) {
  * progress, downloads and its video files in storage.
  */
 export async function deleteTitle(titleId: string): Promise<FormState> {
+  const r = await removeTitle(titleId);
+  if (r.error) return r;
+  redirect('/admin/titles?deleted=1');
+}
+
+/** Deletes a film or series and its stored video files (stays on the current page). */
+export async function removeTitle(titleId: string): Promise<FormState> {
   const { sb, isAdmin } = await requireStaff();
   if (!isAdmin) return { error: 'Only the owner can delete films.' };
   const { data: media } = await sb.from('media_assets').select('provider, asset_id, playback_id, upload_id').eq('title_id', titleId);
@@ -219,5 +226,5 @@ export async function deleteTitle(titleId: string): Promise<FormState> {
     } catch { /* the film is gone; a leftover file can be cleaned later */ }
   }
   revalidatePath('/', 'layout');
-  redirect('/admin/titles?deleted=1');
+  return { message: 'Deleted.' };
 }

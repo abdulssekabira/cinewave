@@ -1,0 +1,3 @@
+-- Applied via the Supabase connector as "admin_title_usage":
+-- admin_title_usage() per title: storage (media_assets bytes), viewers ever / last 30 days
+-- (watch_progress > 60 s, distinct users), downloads, last watched. Used by Admin → Unwatched.
