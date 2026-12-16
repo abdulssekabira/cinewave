@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { chatMediaPath, latestAdminPost, markChatSeenOnServer, type ChatMessage } from '@cinewave/shared';
 import { viewerId } from '@/lib/viewerId';
 import { Button } from '@/components/ui';
@@ -17,6 +17,8 @@ export const CHAT_POST_SEEN = 'gle:chatPostSeen';
 export function ChatPostPopup() {
   const path = usePathname();
   const [post, setPost] = useState<ChatMessage | null>(null);
+  const { width: winW, height: winH } = useWindowDimensions();
+  const cardW = Math.min(440, winW - 40); // card width (20 px margin each side)
 
   const check = useCallback(async () => {
     if (path === '/chat') return;
@@ -49,7 +51,10 @@ export function ChatPostPopup() {
       <Pressable style={s.back} onPress={close}>
         <Pressable style={s.card} onPress={() => {}}>
           {post.media_type === 'image' && (
-            <Image source={{ uri }} style={{ width: '100%', aspectRatio: ratio, maxHeight: 420, backgroundColor: '#000' }} contentFit="contain" />
+            // Full card width, centred; tall posters are shown whole on black instead of shrinking to one side.
+            <View style={{ width: '100%', height: Math.min(winH * 0.55, cardW / ratio), backgroundColor: '#000' }}>
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="center" />
+            </View>
           )}
           {post.media_type === 'video' && (
             <Pressable onPress={() => { close(); router.push('/chat'); }} style={[s.video, { aspectRatio: ratio }]}>
