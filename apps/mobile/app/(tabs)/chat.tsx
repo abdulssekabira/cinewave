@@ -4,14 +4,14 @@ import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, FlatList, Keyboard, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
   useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  banFromChat, CHAT_BADGE, CHAT_REACTIONS, chatColor, chatItems, chatMediaPath, chatTime, clearChat, deleteChatMessage,
+  banFromChat, CHAT_BADGE, CHAT_REACTIONS, chatColor, chatNameColor, chatItems, chatMediaPath, chatTime, clearChat, deleteChatMessage,
   deleteOwnChat, editChat, firstLink, getChat, getChatNotify, getChatPostViews, getPinned, linkParts, markChatSeenOnServer,
   myReactions, pinChat, reactChat, reportChat, sendChat2, setChatNotify, subscribeChat, voiceClock,
   type ChatMedia, type ChatMessage, type LinkPreview,
@@ -315,11 +315,13 @@ export default function Chat() {
     return a;
   }
 
-  const renderText = (s: string, me: boolean) => (
+  // the invisible copy of the time at the end leaves room for the real time in the corner (like Telegram)
+  const renderText = (s: string, me: boolean, meta: string) => (
     <Text style={st.body}>
       {linkParts(s).map((p, i) => (p.href
         ? <Text key={i} style={[st.link, me && { color: '#fff' }]} onPress={() => Linking.openURL(p.href!).catch(() => {})}>{p.text}</Text>
         : <Text key={i}>{p.text}</Text>))}
+      <Text style={st.metaSpace}>{'\u00a0\u00a0\u00a0'}{meta}</Text>
     </Text>
   );
 
@@ -352,7 +354,7 @@ export default function Chat() {
           </View>
         )}
         {rest.map(({ it, i }) => (it.type === 'audio'
-          ? <VoiceNote key={i} uri={SITE + chatMediaPath(m.id, i)} secs={it.duration ?? 0} me={me} />
+          ? <VoiceNote key={i} uri={SITE + chatMediaPath(m.id, i)} secs={it.duration ?? 0} me={me} seed={m.id * 31 + i} />
           : (
             <Pressable key={i} style={st.file} onPress={() => Linking.openURL(SITE + chatMediaPath(m.id, i)).catch(() => {})} onLongPress={() => uid && setSheet(m)}>
               <Ionicons name="document-text-outline" size={28} color="#fff" />
@@ -366,40 +368,55 @@ export default function Chat() {
     );
   }
 
-  const render = ({ item: m }: { item: ChatMessage }) => {
+  const rev = useMemo(() => (msgs ? [...msgs].reverse() : []), [msgs]);
+  const near = (a?: ChatMessage, c?: ChatMessage) => Boolean(a && c && a.user_id === c.user_id && Math.abs(+new Date(c.created_at) - +new Date(a.created_at)) < 5 * 60_000);
+
+  const render = ({ item: m, index }: { item: ChatMessage; index: number }) => {
     const me = m.user_id === uid;
     const b = m.badge ? CHAT_BADGE[m.badge] : null;
     const hidden = m.spoiler && !shown.has(m.id);
     const items = chatItems(m);
+    const onlyVoice = items.length === 1 && items[0].type === 'audio' && !m.body;
+    const visualOnly = items.length > 0 && !m.body && !onlyVoice && items.every((x) => x.type === 'image' || x.type === 'video');
     const reacts = Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0);
+    // the list is newest-first: the older neighbour is index + 1
+    const first = !near(rev[index + 1], m);
+    const last = !near(m, rev[index - 1]);
+    const metaText = `${admin && m.badge === 'admin' ? `👁 ${views.get(m.id) ?? 0} · ` : ''}${m.edited_at ? 'edited ' : ''}${chatTime(m.created_at)}`;
+    const metaColor = me ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.55)';
     return (
-      <View style={[st.msg, me && st.me]}>
-        <View style={[st.av, { backgroundColor: m.badge === 'admin' ? RED : chatColor(m.author) }]}>
-          <Text style={st.avText}>{m.author[0]?.toUpperCase()}</Text>
-        </View>
+      <View style={[st.msg, me && st.me, first && { marginTop: 10 }]}>
+        {!me && (last
+          ? <View style={[st.av, { backgroundColor: m.badge === 'admin' ? RED : chatColor(m.author) }]}><Text style={st.avText}>{m.author[0]?.toUpperCase()}</Text></View>
+          : <View style={{ width: 32 }} />)}
         <View style={[st.col, me && { alignItems: 'flex-end' }]}>
-          <View style={st.nameRow}>
-            <Text style={st.name}>{me ? 'You' : m.author}</Text>
-            {b && <Text style={[st.badge, { backgroundColor: b.bg, color: b.fg }]}>{b.label}</Text>}
-            <Text style={st.time}>{chatTime(m.created_at)}{m.edited_at ? ' · edited' : ''}</Text>
-            {admin && m.badge === 'admin' ? <Text style={[st.time, { color: colors.ok, fontFamily: F.semibold }]}>👁 {views.get(m.id) ?? 0}</Text> : null}
-          </View>
           <Pressable
-            onPress={() => hidden && setShown((s) => new Set(s).add(m.id))}
+            onPress={() => (hidden ? setShown((x) => new Set(x).add(m.id)) : uid && setSheet(m))}
             onLongPress={() => uid && setSheet(m)}
-            delayLongPress={350}
-            style={[st.bubble, me && st.bubbleMe, items.length > 0 && !(items.length === 1 && items[0].type === 'audio') && st.bubbleMedia, hidden && st.spoiler]}
+            delayLongPress={300}
+            style={[
+              st.bubble, me && st.bubbleMe,
+              last && (me ? { borderBottomRightRadius: 4 } : { borderBottomLeftRadius: 4 }),
+              items.length > 0 && !onlyVoice && st.bubbleMedia, hidden && st.spoiler,
+            ]}
           >
+            {!me && first && (
+              <View style={[st.nameRow, items.length > 0 && !onlyVoice && { paddingHorizontal: 7, paddingTop: 3 }]}>
+                <Text style={[st.name, { color: m.badge === 'admin' ? '#ff5a6a' : chatNameColor(m.author) }]}>{m.author}</Text>
+                {b && <Text style={[st.badge, { backgroundColor: b.bg, color: b.fg }]}>{b.label}</Text>}
+              </View>
+            )}
             {m.reply_preview && (
               <Pressable onPress={() => m.reply_to && jumpTo(m.reply_to)} style={[st.quote, me && st.quoteMe]}>
                 <Text style={[st.quoteName, me && { color: '#fff' }]} numberOfLines={1}>{m.reply_preview.author}</Text>
                 <Text style={st.quoteText} numberOfLines={1}>{m.reply_preview.text}</Text>
               </Pressable>
             )}
-            {hidden ? <Text style={st.spoilerText}>⚠ Spoiler · tap to show</Text> : (
+            {hidden ? (
+              <Text style={st.spoilerText}>⚠ Spoiler · tap to show</Text>
+            ) : (
               <>
                 {items.length > 0 && renderMedia(m, me)}
-                {m.body ? <View style={items.length ? { paddingHorizontal: 8, paddingVertical: 4 } : undefined}>{renderText(m.body, me)}</View> : null}
                 {m.link_preview && (
                   <Pressable onPress={() => Linking.openURL(m.link_preview!.url).catch(() => {})} style={st.linkCard}>
                     {m.link_preview.image ? <Image source={{ uri: m.link_preview.image }} style={{ width: '100%', aspectRatio: 1.91 }} contentFit="cover" /> : null}
@@ -410,7 +427,16 @@ export default function Chat() {
                     </View>
                   </Pressable>
                 )}
+                {m.body ? (
+                  <View style={items.length > 0 ? { paddingHorizontal: 7, paddingBottom: 4, paddingTop: 2 } : undefined}>
+                    {renderText(m.body, me, metaText)}
+                    <Text style={[st.meta, { color: metaColor }, items.length > 0 && { right: 7, bottom: 4 }]}>{metaText}</Text>
+                  </View>
+                ) : null}
               </>
+            )}
+            {(!m.body || hidden) && (
+              <Text style={[st.metaBlock, { color: metaColor }, visualOnly && !hidden && st.metaOver, items.length > 0 && !visualOnly && !onlyVoice && { marginRight: 7, marginBottom: 3 }]}>{metaText}</Text>
             )}
           </Pressable>
           {reacts.length > 0 && (
@@ -464,12 +490,12 @@ export default function Chat() {
         ) : (
           <FlatList
             ref={list}
-            data={[...msgs].reverse()}
+            data={rev}
             inverted
             keyExtractor={(m) => String(m.id)}
             renderItem={render}
             extraData={[mine, shown, views, uid, admin]}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 14 }}
+            contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 10, gap: 3 }}
             ListEmptyComponent={<Text style={st.empty}>No messages yet. Say hello 👋</Text>}
             keyboardShouldPersistTaps="handled"
             onEndReached={loadOlder}
@@ -636,27 +662,55 @@ function Recorder({ onDone, onCancel }: { onDone: (uri: string, secs: number) =>
   );
 }
 
+/** Bar heights for a voice message (made from its id, so they stay the same). */
+function bars(seed: number, n = 30) {
+  let x = seed % 2147483647 || 7;
+  return Array.from({ length: n }, (_, i) => {
+    x = (x * 16807) % 2147483647;
+    const edge = Math.min(1, (i + 1) / 5, (n - i) / 5);
+    return Math.max(0.15, (0.25 + (x / 2147483647) * 0.75) * edge);
+  });
+}
+
+function Wave({ seed, pct, me, onSeek }: { seed: number; pct: number; me: boolean; onSeek?: (p: number) => void }) {
+  const [w, setW] = useState(1);
+  const wave = useMemo(() => bars(seed), [seed]);
+  return (
+    <Pressable
+      style={st.wave}
+      onLayout={(e) => setW(e.nativeEvent.layout.width || 1)}
+      onPress={(e) => onSeek?.(Math.max(0, Math.min(1, e.nativeEvent.locationX / w)))}
+      disabled={!onSeek}
+    >
+      {wave.map((h, i) => (
+        <View key={i} style={[st.bar, { height: `${Math.round(h * 100)}%` }, i / wave.length < pct && { backgroundColor: me ? '#fff' : '#ff5a6a' }]} />
+      ))}
+    </Pressable>
+  );
+}
+
 /** A voice message. The player is only made when tapped, so long chats stay light. */
-function VoiceNote({ uri, secs, me }: { uri: string; secs: number; me: boolean }) {
+function VoiceNote({ uri, secs, me, seed }: { uri: string; secs: number; me: boolean; seed: number }) {
   const [on, setOn] = useState(false);
-  if (on) return <VoicePlayer uri={uri} secs={secs} me={me} />;
+  if (on) return <VoicePlayer uri={uri} secs={secs} me={me} seed={seed} />;
   return (
     <View style={st.voice}>
       <Pressable onPress={() => setOn(true)} style={[st.voiceBtn, me && { backgroundColor: '#fff' }]} accessibilityLabel="Play voice message">
-        <Ionicons name="play" size={18} color={me ? RED : '#111'} />
+        <Ionicons name="play" size={22} color={me ? RED : '#fff'} style={{ marginLeft: 3 }} />
       </Pressable>
-      <View style={st.voiceBar} />
-      <Text style={st.voiceTime}>{voiceClock(secs)}</Text>
+      <View style={st.voiceMain}>
+        <Wave seed={seed} pct={0} me={me} />
+        <Text style={st.voiceTime}>{voiceClock(secs)}</Text>
+      </View>
     </View>
   );
 }
 
 let playingNow: VideoPlayer | null = null;
-function VoicePlayer({ uri, secs, me }: { uri: string; secs: number; me: boolean }) {
-  const player = useVideoPlayer(uri, (p) => { p.timeUpdateEventInterval = 0.25; p.play(); });
+function VoicePlayer({ uri, secs, me, seed }: { uri: string; secs: number; me: boolean; seed: number }) {
+  const player = useVideoPlayer(uri, (p) => { p.timeUpdateEventInterval = 0.2; p.play(); });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
-  const [w, setW] = useState(1);
   useEventListener(player, 'playingChange', ({ isPlaying: p }) => {
     if (p) { if (playingNow && playingNow !== player) { try { playingNow.pause(); } catch { /* released */ } } playingNow = player; }
   });
@@ -665,12 +719,12 @@ function VoicePlayer({ uri, secs, me }: { uri: string; secs: number; me: boolean
   return (
     <View style={st.voice}>
       <Pressable onPress={() => (isPlaying ? player.pause() : player.play())} style={[st.voiceBtn, me && { backgroundColor: '#fff' }]} accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
-        <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color={me ? RED : '#111'} />
+        <Ionicons name={isPlaying ? 'pause' : 'play'} size={22} color={me ? RED : '#fff'} style={isPlaying ? undefined : { marginLeft: 3 }} />
       </Pressable>
-      <Pressable style={{ flex: 1, paddingVertical: 10 }} onLayout={(e) => setW(e.nativeEvent.layout.width || 1)} onPress={(e) => { if (dur) player.currentTime = (e.nativeEvent.locationX / w) * dur; }}>
-        <View style={st.voiceBar}><View style={[st.voiceFill, { width: `${dur ? Math.min(100, (currentTime / dur) * 100) : 0}%` }]} /></View>
-      </Pressable>
-      <Text style={st.voiceTime}>{voiceClock(isPlaying || currentTime ? currentTime : dur)}</Text>
+      <View style={st.voiceMain}>
+        <Wave seed={seed} pct={dur ? currentTime / dur : 0} me={me} onSeek={(p) => { if (dur) { player.currentTime = p * dur; if (!isPlaying) player.play(); } }} />
+        <Text style={st.voiceTime}>{voiceClock(isPlaying || currentTime ? currentTime : dur)}</Text>
+      </View>
     </View>
   );
 }
@@ -735,19 +789,23 @@ const st = StyleSheet.create({
   pinnedLabel: { color: RED, fontFamily: F.bold, fontSize: 12 },
   pinnedText: { color: colors.text, fontFamily: F.regular, fontSize: 13 },
   empty: { color: colors.faint, fontFamily: F.regular, textAlign: 'center', marginTop: 40, transform: [{ scaleY: -1 }] },
-  msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  me: { flexDirection: 'row-reverse' },
+  msg: { flexDirection: 'row', gap: 6, alignItems: 'flex-end' },
+  me: { justifyContent: 'flex-end' },
   av: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   avText: { color: '#fff', fontFamily: F.bold, fontSize: 13 },
-  col: { maxWidth: '82%', flexShrink: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  name: { color: colors.text, fontFamily: F.bold, fontSize: 13 },
+  col: { maxWidth: '80%', flexShrink: 1, alignItems: 'flex-start' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 },
+  name: { fontFamily: F.bold, fontSize: 13.5 },
   badge: { fontFamily: F.bold, fontSize: 9.5, paddingHorizontal: 5, paddingVertical: 1.5, borderRadius: 4, overflow: 'hidden' },
   time: { color: colors.faint, fontFamily: F.regular, fontSize: 11 },
-  bubble: { backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 9, borderRadius: radius.md, borderTopLeftRadius: 4, marginTop: 3, gap: 6 },
-  bubbleMe: { backgroundColor: RED, borderTopLeftRadius: radius.md, borderTopRightRadius: 4 },
-  bubbleMedia: { padding: 4 },
-  body: { color: colors.text, fontFamily: F.regular, fontSize: 14.5, lineHeight: 20 },
+  bubble: { backgroundColor: '#24242c', paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, borderRadius: 16, gap: 5 },
+  bubbleMe: { backgroundColor: RED },
+  bubbleMedia: { padding: 3 },
+  meta: { position: 'absolute', right: 0, bottom: 0, fontFamily: F.regular, fontSize: 11 },
+  metaSpace: { color: 'transparent', fontSize: 11 },
+  metaBlock: { alignSelf: 'flex-end', fontFamily: F.regular, fontSize: 11, marginTop: -2 },
+  metaOver: { position: 'absolute', right: 9, bottom: 9, marginTop: 0, backgroundColor: 'rgba(0,0,0,.55)', color: '#fff', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
+  body: { color: '#fff', fontFamily: F.regular, fontSize: 15, lineHeight: 20.5 },
   link: { color: BLUE, textDecorationLine: 'underline' },
   quote: { borderLeftWidth: 3, borderLeftColor: BLUE, backgroundColor: 'rgba(255,255,255,.07)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 250 },
   quoteMe: { borderLeftColor: '#fff', backgroundColor: 'rgba(0,0,0,.18)' },
@@ -763,11 +821,12 @@ const st = StyleSheet.create({
   reactText: { color: colors.text, fontSize: 13 },
   spoiler: { backgroundColor: '#24242c', borderWidth: 1, borderStyle: 'dashed', borderColor: '#555', paddingHorizontal: 18, paddingVertical: 12 },
   spoilerText: { color: '#ddd', fontFamily: F.semibold, fontSize: 12.5 },
-  voice: { flexDirection: 'row', alignItems: 'center', gap: 10, width: 220 },
-  voiceBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  voiceBar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', overflow: 'hidden' },
-  voiceFill: { height: 4, backgroundColor: '#fff' },
-  voiceTime: { color: 'rgba(255,255,255,.85)', fontFamily: F.medium, fontSize: 12, minWidth: 34, textAlign: 'right' },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: 10, width: 230, paddingRight: 4 },
+  voiceBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: RED, alignItems: 'center', justifyContent: 'center' },
+  voiceMain: { flex: 1, gap: 3 },
+  wave: { height: 26, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bar: { flex: 1, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)' },
+  voiceTime: { color: 'rgba(255,255,255,.8)', fontFamily: F.medium, fontSize: 12 },
   err: { color: colors.danger, fontFamily: F.medium, fontSize: 13, paddingHorizontal: 16, paddingVertical: 6 },
   compose: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8 },

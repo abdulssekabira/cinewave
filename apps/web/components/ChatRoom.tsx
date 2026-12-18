@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  banFromChat, CHAT_BADGE, CHAT_REACTIONS, chatColor, chatItems, chatMediaPath, chatTime, clearChat, deleteChatMessage,
+  banFromChat, CHAT_BADGE, CHAT_REACTIONS, chatColor, chatNameColor, chatItems, chatMediaPath, chatTime, clearChat, deleteChatMessage,
   deleteOwnChat, editChat, firstLink, getChat, getChatPostViews, getPinned, linkParts, markChatSeenOnServer, myReactions,
   pinChat, reactChat, reportChat, sendChat2, setChatNotify, subscribeChat, voiceClock,
   type ChatMedia, type ChatMessage, type LinkPreview,
@@ -49,6 +49,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   const page = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const maxLen = isAdmin ? 4000 : 500;
+  const menuMsg = menu !== null ? msgs.find((x) => x.id === menu) ?? null : null;
 
   // ---------------------------------------------------------------- layout
   // Phone keyboards cover the bottom of the page: size the chat to the part
@@ -381,7 +382,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           </div>
         )}
         {rest.map(({ it, i }) => (it.type === 'audio' ? (
-          <VoiceNote key={i} src={chatMediaPath(m.id, i)} secs={it.duration ?? 0} />
+          <VoiceNote key={i} src={chatMediaPath(m.id, i)} secs={it.duration ?? 0} seed={m.id * 31 + i} />
         ) : (
           <a key={i} className="chat-file" href={chatMediaPath(m.id, i)} target="_blank" rel="noreferrer">
             <span className="chat-file-ic">📄</span>
@@ -422,80 +423,68 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
       <div className="chat-list" ref={list} onScroll={onScroll} aria-live="polite" onClick={() => menu !== null && setMenu(null)}>
         {older && <button type="button" className="chat-older" onClick={loadOlder}>Load earlier messages</button>}
         {!msgs.length && <p className="chat-empty">No messages yet. Say hello 👋</p>}
-        {msgs.map((m) => {
+        {msgs.map((m, idx) => {
           const me = m.user_id === userId;
           const b = m.badge ? CHAT_BADGE[m.badge] : null;
           const hidden = m.spoiler && !shown.has(m.id);
           const items = chatItems(m);
           const onlyVoice = items.length === 1 && items[0].type === 'audio' && !m.body;
+          const visualOnly = items.length > 0 && !m.body && !onlyVoice && items.every((x) => x.type === 'image' || x.type === 'video');
           const reacts = Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0);
+          // messages from the same person close together are grouped, like Telegram
+          const prev = msgs[idx - 1];
+          const next = msgs[idx + 1];
+          const near = (a?: ChatMessage, c?: ChatMessage) => Boolean(a && c && a.user_id === c.user_id && Math.abs(+new Date(c.created_at) - +new Date(a.created_at)) < 5 * 60_000);
+          const first = !near(prev, m);
+          const last = !near(m, next);
+          const meta = (
+            <span className={`chat-meta${visualOnly ? ' over' : ''}`}>
+              {isAdmin && m.badge === 'admin' && <span title="People who have seen this">👁 {views.get(m.id) ?? 0} · </span>}
+              {m.edited_at ? 'edited ' : ''}{chatTime(m.created_at)}
+            </span>
+          );
           return (
-            <div key={m.id} id={`m${m.id}`} className={`chat-msg${me ? ' me' : ''}${flash === m.id ? ' flash' : ''}`}>
-              <div className="chat-av" style={{ background: m.badge === 'admin' ? 'var(--accent)' : chatColor(m.author) }}>{m.author[0]?.toUpperCase()}</div>
+            <div key={m.id} id={`m${m.id}`} className={`chat-msg${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}${flash === m.id ? ' flash' : ''}`}>
+              {!me && (last
+                ? <div className="chat-av" style={{ background: m.badge === 'admin' ? 'var(--accent)' : chatColor(m.author) }}>{m.author[0]?.toUpperCase()}</div>
+                : <div className="chat-av ghost" />)}
               <div className="chat-col">
-                <div className="chat-name">
-                  {me ? 'You' : m.author}
-                  {b && <span className="chat-badge" style={{ background: b.bg, color: b.fg }}>{b.label}</span>}
-                  <small>{chatTime(m.created_at)}{m.edited_at ? ' · edited' : ''}</small>
-                  {isAdmin && m.badge === 'admin' && <small className="chat-views" title="Different people who have seen this">👁 {views.get(m.id) ?? 0}</small>}
-                </div>
-                <div className="chat-bubble-row">
-                  <div className={`chat-bubble${items.length && !onlyVoice ? ' has-media' : ''}${hidden ? ' spoiler' : ''}`}>
-                    {m.reply_preview && (
-                      <button type="button" className="chat-quote" onClick={() => m.reply_to && jumpTo(m.reply_to)}>
-                        <b>{m.reply_preview.author}</b>
-                        <span>{m.reply_preview.text}</span>
-                      </button>
-                    )}
-                    {hidden ? (
-                      <button type="button" className="chat-spoiler" onClick={() => setShown((s) => new Set(s).add(m.id))}>⚠ Spoiler · tap to show</button>
-                    ) : (
-                      <>
-                        {items.length > 0 && renderMedia(m)}
-                        {m.body && <div className="chat-text">{renderText(m.body)}</div>}
-                        {m.link_preview && (
-                          <a className="chat-link" href={m.link_preview.url} target="_blank" rel="noreferrer noopener">
-                            {m.link_preview.image && <img src={m.link_preview.image} alt="" loading="lazy" />}
-                            <span>
-                              <small>{m.link_preview.site}</small>
-                              {m.link_preview.title && <b>{m.link_preview.title}</b>}
-                              {m.link_preview.description && <em>{m.link_preview.description}</em>}
-                            </span>
-                          </a>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {userId && (
-                    <span className="chat-more">
-                      <button type="button" aria-label="Message options" onClick={(e) => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id); }}>⋯</button>
-                      {menu === m.id && (
-                        <span className="chat-menu" role="menu" onClick={(e) => e.stopPropagation()}>
-                          <span className="chat-react-row">
-                            {CHAT_REACTIONS.map((r) => (
-                              <button key={r} type="button" className={mine.get(m.id) === r ? 'on' : ''} onClick={() => react(m, r)} aria-label={`React ${r}`}>{r}</button>
-                            ))}
-                          </span>
-                          <button type="button" onClick={() => act(m, 'reply')}>↩ Reply</button>
-                          {m.body && <button type="button" onClick={() => act(m, 'copy')}>Copy text</button>}
-                          {isAdmin && me && <button type="button" onClick={() => act(m, 'edit')}>✏️ Edit</button>}
-                          {isAdmin && (pinned?.id === m.id
-                            ? <button type="button" onClick={() => act(m, 'unpin')}>📌 Unpin</button>
-                            : <button type="button" onClick={() => act(m, 'pin')}>📌 Pin for everyone</button>)}
-                          {me && !isAdmin && <button type="button" onClick={() => act(m, 'mydelete')}>🗑 Delete</button>}
-                          {!me && <button type="button" onClick={() => act(m, 'report')}>Report</button>}
-                          {isAdmin && <button type="button" onClick={() => act(m, 'delete')}>🗑 Delete message</button>}
-                          {isAdmin && !me && m.user_id && (
-                            <>
-                              <button type="button" onClick={() => act(m, 'ban1')}>Mute 1 day</button>
-                              <button type="button" onClick={() => act(m, 'ban7')}>Mute 7 days</button>
-                              <button type="button" onClick={() => act(m, 'banall')}>Ban from chat</button>
-                            </>
-                          )}
-                        </span>
-                      )}
-                    </span>
+                <div
+                  className={`chat-bubble${items.length && !onlyVoice ? ' has-media' : ''}${visualOnly ? ' media-only' : ''}${onlyVoice ? ' voice-only' : ''}${hidden ? ' spoiler' : ''}`}
+                  onClick={(e) => { if (!userId || (e.target as HTMLElement).closest('a,button,video,audio,input,.chat-voice')) return; e.stopPropagation(); setMenu(m.id); }}
+                  onContextMenu={(e) => { if (!userId) return; e.preventDefault(); setMenu(m.id); }}
+                >
+                  {!me && first && (
+                    <div className="chat-name" style={{ color: m.badge === 'admin' ? '#ff5a6a' : chatNameColor(m.author) }}>
+                      {m.author}
+                      {b && <span className="chat-badge" style={{ background: b.bg, color: b.fg }}>{b.label}</span>}
+                    </div>
                   )}
+                  {m.reply_preview && (
+                    <button type="button" className="chat-quote" onClick={() => m.reply_to && jumpTo(m.reply_to)}>
+                      <b>{m.reply_preview.author}</b>
+                      <span>{m.reply_preview.text}</span>
+                    </button>
+                  )}
+                  {hidden ? (
+                    <button type="button" className="chat-spoiler" onClick={() => setShown((x) => new Set(x).add(m.id))}>⚠ Spoiler · tap to show</button>
+                  ) : (
+                    <>
+                      {items.length > 0 && renderMedia(m)}
+                      {m.link_preview && (
+                        <a className="chat-link" href={m.link_preview.url} target="_blank" rel="noreferrer noopener">
+                          {m.link_preview.image && <img src={m.link_preview.image} alt="" loading="lazy" />}
+                          <span>
+                            <small>{m.link_preview.site}</small>
+                            {m.link_preview.title && <b>{m.link_preview.title}</b>}
+                            {m.link_preview.description && <em>{m.link_preview.description}</em>}
+                          </span>
+                        </a>
+                      )}
+                      {m.body ? <div className="chat-text">{renderText(m.body)}{meta}</div> : meta}
+                    </>
+                  )}
+                  {hidden && meta}
                 </div>
                 {reacts.length > 0 && (
                   <div className="chat-reacts">
@@ -509,6 +498,39 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           );
         })}
       </div>
+
+      {menuMsg && (() => {
+        const m = menuMsg;
+        const me = m.user_id === userId;
+        return (
+          <div className="chat-sheet-bg" onClick={() => setMenu(null)} role="dialog" aria-label="Message options">
+            <div className="chat-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="chat-sheet-from">{me ? 'You' : m.author}: {m.spoiler && !shown.has(m.id) ? '(spoiler)' : (m.body || '🖼 Attachment').slice(0, 120)}</div>
+              <div className="chat-react-row">
+                {CHAT_REACTIONS.map((r) => (
+                  <button key={r} type="button" className={mine.get(m.id) === r ? 'on' : ''} onClick={() => react(m, r)} aria-label={`React ${r}`}>{r}</button>
+                ))}
+              </div>
+              <button type="button" onClick={() => act(m, 'reply')}>↩&nbsp; Reply</button>
+              {m.body && <button type="button" onClick={() => act(m, 'copy')}>📋&nbsp; Copy text</button>}
+              {isAdmin && me && <button type="button" onClick={() => act(m, 'edit')}>✏️&nbsp; Edit</button>}
+              {isAdmin && (pinned?.id === m.id
+                ? <button type="button" onClick={() => act(m, 'unpin')}>📌&nbsp; Unpin</button>
+                : <button type="button" onClick={() => act(m, 'pin')}>📌&nbsp; Pin for everyone</button>)}
+              {me && !isAdmin && <button type="button" className="danger" onClick={() => act(m, 'mydelete')}>🗑&nbsp; Delete</button>}
+              {!me && <button type="button" onClick={() => act(m, 'report')}>⚑&nbsp; Report</button>}
+              {isAdmin && <button type="button" className="danger" onClick={() => act(m, 'delete')}>🗑&nbsp; Delete message</button>}
+              {isAdmin && !me && m.user_id && (
+                <>
+                  <button type="button" onClick={() => act(m, 'ban1')}>🔇&nbsp; Mute 1 day</button>
+                  <button type="button" onClick={() => act(m, 'ban7')}>🔇&nbsp; Mute 7 days</button>
+                  <button type="button" className="danger" onClick={() => act(m, 'banall')}>⛔&nbsp; Ban from chat</button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {poster && (
         <PosterEditor file={poster} onCancel={() => setPoster(null)} onDone={(f) => { setPoster(null); attach(f); }} />
@@ -591,12 +613,25 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   );
 }
 
-/** Voice message player: play/pause, progress and time. */
-function VoiceNote({ src, secs }: { src: string; secs: number }) {
+/** Bar heights for a voice message (made from its id, so they stay the same). */
+function bars(seed: number, n = 32) {
+  let x = seed % 2147483647 || 7;
+  return Array.from({ length: n }, (_, i) => {
+    x = (x * 16807) % 2147483647;
+    const r = x / 2147483647;
+    const edge = Math.min(1, (i + 1) / 5, (n - i) / 5);
+    return Math.max(0.15, (0.25 + r * 0.75) * edge);
+  });
+}
+
+/** Voice message player (Telegram style): round play button, waveform, time. */
+function VoiceNote({ src, secs, seed }: { src: string; secs: number; seed: number }) {
   const a = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(secs);
+  const wave = bars(seed);
+  const pct = dur ? Math.min(1, t / dur) : 0;
   const toggle = () => {
     const el = a.current;
     if (!el) return;
@@ -608,18 +643,21 @@ function VoiceNote({ src, secs }: { src: string; secs: number }) {
   return (
     <div className="chat-voice">
       <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play voice message'}>{playing ? '❚❚' : '▶'}</button>
-      <div
-        className="chat-voice-bar"
-        onClick={(e) => {
-          const el = a.current;
-          if (!el || !dur) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          el.currentTime = ((e.clientX - r.left) / r.width) * dur;
-        }}
-      >
-        <span style={{ width: `${dur ? Math.min(100, (t / dur) * 100) : 0}%` }} />
+      <div className="chat-voice-main">
+        <div
+          className="chat-wave"
+          onClick={(e) => {
+            const el = a.current;
+            if (!el || !dur) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            el.currentTime = ((e.clientX - r.left) / r.width) * dur;
+            if (el.paused) toggle();
+          }}
+        >
+          {wave.map((h, i) => <span key={i} className={i / wave.length < pct ? 'on' : ''} style={{ height: `${Math.round(h * 100)}%` }} />)}
+        </div>
+        <small>{voiceClock(playing || t ? t : dur)}</small>
       </div>
-      <small>{voiceClock(playing || t ? t : dur)}</small>
       <audio
         ref={a}
         src={src}

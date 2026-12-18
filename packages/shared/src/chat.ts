@@ -232,6 +232,14 @@ export function chatColor(name: string): string {
   return palette[h % palette.length];
 }
 
+/** Brighter colour of the same family, for names inside dark bubbles. */
+export function chatNameColor(name: string): string {
+  const palette = ['#6fb1ff', '#9fd06a', '#ff8f6f', '#b39dff', '#5fd8c4', '#ff7fb4', '#ffb35c', '#9fb2e0'];
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return palette[h % palette.length];
+}
+
 /**
  * Unread count for the Chat badge. `seenId` is the newest message this viewer
  * has already seen (kept on the device). With no `seenId` yet, counts the
