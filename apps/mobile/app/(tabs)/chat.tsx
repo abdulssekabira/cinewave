@@ -315,13 +315,11 @@ export default function Chat() {
     return a;
   }
 
-  // the invisible copy of the time at the end leaves room for the real time in the corner (like Telegram)
-  const renderText = (s: string, me: boolean, meta: string) => (
-    <Text style={st.body}>
+  const renderText = (s: string, me: boolean) => (
+    <Text style={[st.body, { flexShrink: 1 }]}>
       {linkParts(s).map((p, i) => (p.href
         ? <Text key={i} style={[st.link, me && { color: '#fff' }]} onPress={() => Linking.openURL(p.href!).catch(() => {})}>{p.text}</Text>
         : <Text key={i}>{p.text}</Text>))}
-      <Text style={st.metaSpace}>{'\u00a0\u00a0\u00a0'}{meta}</Text>
     </Text>
   );
 
@@ -397,7 +395,7 @@ export default function Chat() {
             style={[
               st.bubble, me && st.bubbleMe,
               last && (me ? { borderBottomRightRadius: 4 } : { borderBottomLeftRadius: 4 }),
-              items.length > 0 && !onlyVoice && st.bubbleMedia, hidden && st.spoiler,
+              items.length > 0 && !onlyVoice && st.bubbleMedia, items.length > 0 && !onlyVoice && { width: 256 }, hidden && st.spoiler,
             ]}
           >
             {!me && first && (
@@ -428,9 +426,9 @@ export default function Chat() {
                   </Pressable>
                 )}
                 {m.body ? (
-                  <View style={items.length > 0 ? { paddingHorizontal: 7, paddingBottom: 4, paddingTop: 2 } : undefined}>
-                    {renderText(m.body, me, metaText)}
-                    <Text style={[st.meta, { color: metaColor }, items.length > 0 && { right: 7, bottom: 4 }]}>{metaText}</Text>
+                  <View style={[st.textRow, items.length > 0 && { paddingHorizontal: 7, paddingBottom: 4, paddingTop: 2 }]}>
+                    {renderText(m.body, me)}
+                    <Text style={[st.meta, { color: metaColor }]}>{metaText}</Text>
                   </View>
                 ) : null}
               </>
@@ -801,8 +799,9 @@ const st = StyleSheet.create({
   bubble: { backgroundColor: '#24242c', paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, borderRadius: 16, gap: 5 },
   bubbleMe: { backgroundColor: RED },
   bubbleMedia: { padding: 3 },
-  meta: { position: 'absolute', right: 0, bottom: 0, fontFamily: F.regular, fontSize: 11 },
-  metaSpace: { color: 'transparent', fontSize: 11 },
+  // text and time side by side; long text pushes the time to its own line on the right (like Telegram)
+  textRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', columnGap: 8 },
+  meta: { fontFamily: F.regular, fontSize: 11, marginLeft: 'auto', marginBottom: 1 },
   metaBlock: { alignSelf: 'flex-end', fontFamily: F.regular, fontSize: 11, marginTop: -2 },
   metaOver: { position: 'absolute', right: 9, bottom: 9, marginTop: 0, backgroundColor: 'rgba(0,0,0,.55)', color: '#fff', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
   body: { color: '#fff', fontFamily: F.regular, fontSize: 15, lineHeight: 20.5 },
