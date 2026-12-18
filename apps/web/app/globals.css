@@ -1259,3 +1259,9 @@ video.popup-img { object-fit: contain; background: #000; }
 .chat-sheet > button:hover { background: var(--surface); }
 .chat-sheet > button.danger { color: var(--danger); }
 .chat-msg.flash .chat-bubble { box-shadow: 0 0 0 2px #8fc7ff; }
+
+/* chat pop-up: buttons always visible, long posts cut short (full text is in the chat) */
+.popup-back .popup { max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.popup-back .popup > .popup-img { flex: 0 1 auto; min-height: 0; max-height: 45dvh; }
+.popup-back .popup > .popup-body { flex: none; }
+.popup-chat-text { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }

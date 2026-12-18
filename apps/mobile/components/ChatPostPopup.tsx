@@ -64,8 +64,7 @@ export function ChatPostPopup() {
           )}
           <View style={{ padding: 16 }}>
             <Text style={s.eyebrow}>💬 New in GLE Chat</Text>
-            <Text style={s.h}>{post.media_type === 'video' ? 'New trailer' : post.media_type === 'image' ? 'Coming soon' : 'From GLE Movies'}</Text>
-            {post.body ? <Text style={s.body} numberOfLines={5}>{post.body}</Text> : null}
+            {post.body ? <Text style={s.body} numberOfLines={4}>{post.body.replace(/\n{2,}/g, '\n')}</Text> : null}
             <Button label="Open chat" icon="chatbubbles" onPress={() => { close(); router.push('/chat'); }} style={{ marginTop: 14 }} />
             <Button label="Later" variant="ghost" onPress={close} style={{ marginTop: 8 }} />
           </View>

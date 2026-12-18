@@ -41,9 +41,8 @@ export function ChatPostPopup() {
           <video src={chatMediaPath(post.id)} className="popup-img" controls playsInline preload="metadata" />
         )}
         <div className="popup-body">
-          <p className="popup-eyebrow">💬 New in GLE Chat</p>
-          <h2 id="chatpop-h">{post.media_type === 'video' ? 'New trailer' : post.media_type === 'image' ? 'Coming soon' : 'From GLE Movies'}</h2>
-          {post.body && <p style={{ whiteSpace: 'pre-wrap' }}>{post.body}</p>}
+          <p className="popup-eyebrow" id="chatpop-h">💬 New in GLE Chat</p>
+          {post.body && <p className="popup-chat-text">{post.body.replace(/\n{2,}/g, '\n')}</p>}
           <div className="a-row" style={{ marginTop: 14 }}>
             <Link href="/chat" className="btn btn-accent" onClick={close}>Open chat</Link>
             <button type="button" className="btn btn-gray" onClick={close}>Later</button>
