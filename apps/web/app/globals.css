@@ -1178,3 +1178,33 @@ video.popup-img { object-fit: contain; background: #000; }
 .momo-txn { font-size: 15px; }
 .momo-txn b { font-size: 17px; letter-spacing: .5px; user-select: all; }
 .admin-nav .nav-count { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 800; padding: 1px 7px; margin-left: 6px; }
+.momo-paste { display: flex; gap: 8px; align-items: stretch; }
+.momo-paste .input { flex: 1; min-width: 0; font-size: 17px; letter-spacing: .5px; }
+
+/* ---- payment receipt ---- */
+.receipt-tools { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.receipt { background: #fff; color: #111; border-radius: 14px; padding: 28px; font-size: 15px; }
+.receipt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #eee; padding-bottom: 16px; }
+.receipt-head small { color: #555; line-height: 1.5; }
+.receipt-brand { font-family: var(--font-display); font-size: 34px; letter-spacing: .5px; color: #e5192e; }
+.receipt-brand span { color: #111; margin-left: 6px; }
+.receipt-paid { border: 3px solid #1a9a4a; color: #1a9a4a; font-weight: 900; letter-spacing: 3px; padding: 6px 14px; border-radius: 8px; transform: rotate(-6deg); }
+.receipt h1 { font-size: 22px; margin: 18px 0 12px; color: #111; }
+.receipt-kv { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; margin: 0 0 18px; }
+.receipt-kv dt { color: #666; }
+.receipt-kv dd { margin: 0; overflow-wrap: anywhere; }
+.receipt-items { width: 100%; border-collapse: collapse; }
+.receipt-items th, .receipt-items td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+.receipt-items th:last-child, .receipt-items td:last-child { text-align: right; white-space: nowrap; }
+.receipt-items small { color: #666; }
+.receipt-items tfoot th { font-size: 17px; border-bottom: 0; }
+.receipt-foot { color: #666; font-size: 13px; margin: 18px 0 0; }
+@media (max-width: 520px) { .receipt { padding: 18px; } .receipt-kv { grid-template-columns: 1fr; gap: 2px; } .receipt-kv dd { margin-bottom: 8px; } }
+@media print {
+  body * { visibility: hidden !important; }
+  .receipt, .receipt * { visibility: visible !important; }
+  .receipt { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; padding: 0; }
+  body { background: #fff !important; }
+}
+.receipt-list { list-style: none; margin: 0; padding: 0; }
+.receipt-list a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }

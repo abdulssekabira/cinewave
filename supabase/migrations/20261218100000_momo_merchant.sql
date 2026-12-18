@@ -189,3 +189,6 @@ revoke execute on function public.submit_momo_payment(text, text, text, text, te
   public.admin_review_momo(uuid, boolean, text), public.admin_momo_payments(text), public.admin_momo_pending_count() from public, anon;
 grant execute on function public.submit_momo_payment(text, text, text, text, text), public.momo_mark_alerted(uuid),
   public.admin_review_momo(uuid, boolean, text), public.admin_momo_payments(text), public.admin_momo_pending_count() to authenticated;
+
+-- Applied after as "momo_receipt_link": the "Payment confirmed" notification says
+-- "Tap to see your receipt." and links to '/receipt/' || pay.id (instead of /account).

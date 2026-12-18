@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { daysLeft, daysLeftText, getActiveSubscription, getProfile, MOMO_LABEL, myLatestMomo, PLAN_LABEL } from '@cinewave/shared';
+import { daysLeft, daysLeftText, formatPrice, getActiveSubscription, getProfile, MOMO_LABEL, myLatestMomo, PLAN_LABEL } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { ProfileForm } from '@/components/ProfileForm';
 import { signOut } from '@/app/login/actions';
@@ -25,6 +25,8 @@ export default async function AccountPage() {
     sb.from('profiles').select('username').eq('id', user.id).maybeSingle(),
   ]);
   const momo = await myLatestMomo(sb).catch(() => null);
+  const { data: receipts } = await sb.from('payments').select('id, merchant_ref, plan_id, amount, currency, created_at')
+    .eq('user_id', user.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(20);
   const momoRecent = momo && (momo.status === 'pending' || (momo.status === 'failed' && Date.now() - new Date(momo.created_at).getTime() < 7 * 864e5));
   const ref = await myReferrals(sb).catch(() => null);
   const qr = ref ? await inviteQrSvg(ref.code) : null;
@@ -85,6 +87,21 @@ export default async function AccountPage() {
           {sub ? 'Add time or change plan' : 'See plans'}
         </Link>
       </section>
+      {(receipts ?? []).length > 0 && (
+        <section className="panel">
+          <h2>Receipts</h2>
+          <ul className="receipt-list">
+            {(receipts ?? []).map((r) => (
+              <li key={r.id}>
+                <Link href={`/receipt/${r.id}`}>
+                  <span><b>{(PLAN_LABEL as Record<string, string>)[r.plan_id] ?? r.plan_id}</b> · {new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ })}</span>
+                  <span>{formatPrice(r.amount, r.currency)} ›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="panel">
         <h2>Profile</h2>

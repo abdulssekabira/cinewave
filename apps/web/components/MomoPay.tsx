@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MOMO_COLOR, MOMO_LABEL, waitText, type MomoOption, type MomoPayment } from '@cinewave/shared';
 import { submitMomo } from '@/app/checkout/actions';
 import { uploadPicture } from '@/lib/momo-upload';
@@ -25,6 +25,18 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<{ waitingUntil: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pasteHelp, setPasteHelp] = useState(false);
+  const txnRef = useRef<HTMLInputElement>(null);
+
+  async function paste() {
+    setPasteHelp(false);
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t.trim()) { setTxn(pickTxn(t)); return; }
+    } catch { /* not allowed */ }
+    setPasteHelp(true);
+    txnRef.current?.focus();
+  }
   const opt = options.find((o) => o.network === net) ?? options[0];
   if (!opt) return null;
 
@@ -43,14 +55,14 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
   if (done) {
     return (
       <div className="momo-box ok">
-        <h2>✅ Thanks! Your payment was sent for checking</h2>
+        <h2>✅ Thanks! Your payment details were sent</h2>
         {done.waitingUntil ? (
           <p>
             You can <b>watch {planName} now</b> while we confirm it (until{' '}
-            {new Date(done.waitingUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}). Once it’s confirmed, your full plan starts.
+            {new Date(done.waitingUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}). Once it’s confirmed, your full plan starts and your digital receipt appears in your Account.
           </p>
         ) : (
-          <p>We’ll switch on {planName} as soon as the payment is confirmed. You’ll see a notification.</p>
+          <p>We’ll switch on {planName} as soon as the payment is confirmed. You’ll get a notification and your digital receipt.</p>
         )}
         <Link href="/" className="btn btn-accent">Start watching</Link>
       </div>
@@ -114,7 +126,8 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
       <form className="momo-step" onSubmit={send}>
         <span className="momo-n">2</span>
         <div>
-          <h2>Send us the proof</h2>
+          <h2>Share your payment details</h2>
+          <p className="momo-steps">Add a screenshot of the payment and the transaction ID for quick activation and a digital receipt.</p>
           <label className="momo-shot">
             <input type="file" accept="image/*" hidden onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
@@ -122,21 +135,51 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
               if (preview) URL.revokeObjectURL(preview);
               setPreview(f ? URL.createObjectURL(f) : null);
             }} />
-            {preview ? <img src={preview} alt="Your screenshot" /> : <span>📷 Add a screenshot of the payment SMS or confirmation</span>}
+            {preview ? <img src={preview} alt="Your screenshot" /> : <span>📷 Tap to add a screenshot of the payment</span>}
           </label>
           <div className="a-field">
-            <label htmlFor="momo-txn">Transaction ID (from the SMS)</label>
-            <input id="momo-txn" className="input" value={txn} onChange={(e) => setTxn(e.target.value)} placeholder="e.g. 123456789012" autoComplete="off" required />
+            <label htmlFor="momo-txn">Transaction ID (type or paste it from the SMS)</label>
+            <div className="momo-paste">
+              <input
+                id="momo-txn"
+                ref={txnRef}
+                className="input"
+                value={txn}
+                onChange={(e) => setTxn(e.target.value)}
+                onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); setTxn(pickTxn(t)); } }}
+                onBlur={() => setTxn((v) => pickTxn(v))}
+                placeholder="e.g. 123456789012"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                required
+              />
+              <button type="button" className="btn btn-gray btn-small" onClick={paste}>Paste</button>
+            </div>
+            {pasteHelp && <small className="a-muted">Your browser didn’t allow it – press and hold in the box, then tap Paste.</small>}
           </div>
           <div className="a-field">
             <label htmlFor="momo-ph">Phone number you paid with (optional)</label>
             <input id="momo-ph" className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07…" inputMode="tel" />
           </div>
           {err && <div className="form-msg error" role="alert">{err}</div>}
-          <button className="btn btn-accent" disabled={busy} style={{ width: '100%' }}>{busy ? 'Sending…' : 'I have paid – send'}</button>
+          <button className="btn btn-accent" disabled={busy} style={{ width: '100%' }}>{busy ? 'Sending…' : 'Activate my plan'}</button>
           {waitMinutes > 0 && <p className="momo-note">You can start watching straight away for up to {waitText(waitMinutes)} while we confirm your payment.</p>}
         </div>
       </form>
     </div>
   );
+}
+
+/**
+ * Keeps just the transaction ID when someone pastes a whole SMS line
+ * ("TID: MP231218.1234.A12345 …" → "MP231218.1234.A12345").
+ */
+function pickTxn(raw: string): string {
+  const text = raw.trim();
+  if (!/\s/.test(text)) return text;
+  const after = /(?:TID|Txn\s*ID|Trans(?:action)?\s*ID|ID)\s*[:#.-]?\s*([A-Za-z0-9][A-Za-z0-9.-]{5,})/i.exec(text);
+  if (after) return after[1].replace(/[.-]+$/, '');
+  const words = text.split(/\s+/).map((w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')).filter((w) => w.length >= 6 && /\d/.test(w));
+  return words.sort((a, b) => b.length - a.length)[0] ?? text;
 }
