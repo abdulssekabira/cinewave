@@ -10,8 +10,18 @@ import '@fontsource-variable/inter';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'GLE Movies', template: '%s · GLE Movies' },
-  description: 'Stream films in Uganda and beyond. Watch free with ads, or subscribe with mobile money or card.',
+  metadataBase: new URL('https://www.glemovies.com'),
+  title: { default: 'GLE Movies – Watch VJ movies & series online', template: '%s · GLE Movies' },
+  description: 'Watch and download the latest VJ translated movies and series – VJ Junior, Ice P, Emmy, Ulio and more. Stream on your phone, laptop or TV, or get the GLE Movies Android app.',
+  applicationName: 'GLE Movies',
+  openGraph: {
+    type: 'website',
+    siteName: 'GLE Movies',
+    url: 'https://www.glemovies.com',
+    title: 'GLE Movies – Watch VJ movies & series online',
+    description: 'The latest VJ translated movies and series. Stream or download on the GLE Movies app.',
+    images: [{ url: '/apple-icon.png', width: 180, height: 180, alt: 'GLE Movies' }],
+  },
   // Google Search Console ownership (needed for the Google Play developer account).
   verification: { google: 'PduBbvCVygFNB9M1VnUJzKfaIB7BO-PSJzF_QKddahY' },
 };
@@ -26,6 +36,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        {/* Tells Google the site's name and logo (shown in search results) */}
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: JSON.stringify([
+            { '@context': 'https://schema.org', '@type': 'WebSite', name: 'GLE Movies', alternateName: 'GLE', url: 'https://www.glemovies.com/' },
+            { '@context': 'https://schema.org', '@type': 'Organization', name: 'GLE Movies', url: 'https://www.glemovies.com/', logo: 'https://www.glemovies.com/icon.png' },
+          ]) }}
+        />
         <Header />
         <main>{children}</main>
         <NewEpisodePopup />

@@ -20,7 +20,7 @@ export default async function AppPage() {
   return (
     <div className="page" style={{ maxWidth: 640, margin: '0 auto' }}>
       <div style={{ textAlign: 'center', padding: '28px 0 8px' }}>
-        <img src="/icon.png" alt="" width={88} height={88} style={{ borderRadius: 20, margin: '0 auto 16px', display: 'block' }} />
+        <img src="/apple-icon.png" alt="" width={88} height={88} style={{ borderRadius: 20, margin: '0 auto 16px', display: 'block' }} />
         <h1 className="page-title" style={{ marginBottom: 6 }}>GLE Movies for Android</h1>
         <p className="muted" style={{ margin: 0 }}>
           Watch movies and series, continue where you stopped, and download to watch offline.
