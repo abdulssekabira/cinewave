@@ -54,7 +54,7 @@ export async function checkout(_: CheckoutState, form: FormData): Promise<Checko
 
 // ------------------------------------------------------------ mobile money merchant code
 
-export type MomoResult = { error?: string; ok?: boolean; waitingUntil?: string | null };
+export type MomoResult = { error?: string; ok?: boolean; activeUntil?: string | null };
 
 /** The viewer paid the merchant code and sends the screenshot (already uploaded) and transaction ID. */
 export async function submitMomo(input: { plan: string; network: string; txn: string; phone: string; proofKey: string }): Promise<MomoResult> {
@@ -82,6 +82,7 @@ export async function submitMomo(input: { plan: string; network: string; txn: st
         await sendEmail(String(to), `New ${net} payment: ${p?.name ?? input.plan} · ${amount}`, `
           <div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
             <h2 style="margin:0 0 10px">New ${net} payment to check</h2>
+            <p>${pay.temp_sub_id ? 'The plan is <b>already active</b> for the customer. Reject it if the money didn’t arrive.' : 'The plan is <b>not active yet</b> (this account had a rejected payment). It starts when you confirm.'}</p>
             <p><b>${esc(p?.name ?? input.plan)}</b> · ${esc(amount)}</p>
             <p>Transaction ID: <b>${esc(pay.confirmation_code)}</b><br>
             Paid from: ${esc(pay.payer_phone ?? 'not given')}<br>
@@ -94,10 +95,10 @@ export async function submitMomo(input: { plan: string; network: string; txn: st
   } catch { /* the bell notification still shows it */ }
 
   revalidatePath('/account');
-  let waitingUntil: string | null = null;
+  let activeUntil: string | null = null;
   if (pay.temp_sub_id) {
     const { data: s } = await sb.from('subscriptions').select('current_period_end').eq('id', pay.temp_sub_id).maybeSingle();
-    waitingUntil = s?.current_period_end ?? null;
+    activeUntil = s?.current_period_end ?? null;
   }
-  return { ok: true, waitingUntil };
+  return { ok: true, activeUntil };
 }

@@ -93,9 +93,9 @@ export default async function AdminPlans() {
       <section className="a-card" style={{ marginTop: 24 }} id="momo">
         <h2>Mobile money (merchant code)</h2>
         <p className="a-muted" style={{ marginTop: -4 }}>
-          People pay your merchant code, then send a screenshot and the transaction ID. You check the SMS on the merchant SIM and confirm in <a href="/admin/payments">Payments</a>.
+          People pay your merchant code, send a screenshot and the transaction ID, and their plan starts straight away. You check the SMS on the merchant SIM in <a href="/admin/payments">Payments</a>: Confirm sends their receipt, Reject takes the time back.
         </p>
-        <MomoForm airtel={net('airtel')} mtn={net('mtn')} wait={setting('momo_wait_minutes')} alertEmail={alertEmail} />
+        <MomoForm airtel={net('airtel')} mtn={net('mtn')} instant={setting('momo_instant') !== 'false'} alertEmail={alertEmail} />
       </section>
       <section className="a-card" style={{ marginTop: 24 }} id="app">
         <h2>Android app download</h2>

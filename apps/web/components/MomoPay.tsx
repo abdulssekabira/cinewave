@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { MOMO_COLOR, MOMO_LABEL, waitText, type MomoOption, type MomoPayment } from '@cinewave/shared';
+import { MOMO_COLOR, MOMO_LABEL, type MomoOption } from '@cinewave/shared';
 import { submitMomo } from '@/app/checkout/actions';
 import { uploadPicture } from '@/lib/momo-upload';
 
@@ -11,11 +11,9 @@ type Props = {
   planName: string;
   price: string;
   options: MomoOption[];
-  waitMinutes: number;
-  pending: MomoPayment | null;
 };
 
-export function MomoPay({ planId, planName, price, options, waitMinutes, pending }: Props) {
+export function MomoPay({ planId, planName, price, options }: Props) {
   const [net, setNet] = useState(options[0]?.network);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -23,7 +21,7 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ waitingUntil: string | null } | null>(null);
+  const [done, setDone] = useState<{ activeUntil: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const [pasteHelp, setPasteHelp] = useState(false);
   const txnRef = useRef<HTMLInputElement>(null);
@@ -40,29 +38,23 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
   const opt = options.find((o) => o.network === net) ?? options[0];
   if (!opt) return null;
 
-  if (pending && !done) {
-    return (
-      <div className="momo-box">
-        <h2>⏳ Your payment is being checked</h2>
-        <p>
-          We got your {MOMO_LABEL[pending.network]} payment (ID <b>{pending.confirmation_code}</b>). GLE Movies is checking it and will
-          switch on your plan soon. You’ll see a notification when it’s done.
-        </p>
-        <Link href="/" className="btn btn-accent">Keep watching</Link>
-      </div>
-    );
-  }
   if (done) {
     return (
       <div className="momo-box ok">
-        <h2>✅ Thanks! Your payment details were sent</h2>
-        {done.waitingUntil ? (
-          <p>
-            You can <b>watch {planName} now</b> while we confirm it (until{' '}
-            {new Date(done.waitingUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}). Once it’s confirmed, your full plan starts and your digital receipt appears in your Account.
-          </p>
+        {done.activeUntil ? (
+          <>
+            <h2>✅ Payment received – {planName} is active</h2>
+            <p>
+              Enjoy! Your plan runs until{' '}
+              <b>{new Date(done.activeUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</b>.
+              Your digital receipt will appear in your Account.
+            </p>
+          </>
         ) : (
-          <p>We’ll switch on {planName} as soon as the payment is confirmed. You’ll get a notification and your digital receipt.</p>
+          <>
+            <h2>✅ Payment details received</h2>
+            <p>Your {planName} plan will be switched on shortly. You’ll get a notification and your digital receipt.</p>
+          </>
         )}
         <Link href="/" className="btn btn-accent">Start watching</Link>
       </div>
@@ -80,7 +72,7 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
       const key = await uploadPicture(file, 'proof');
       const r = await submitMomo({ plan: planId, network: opt.network, txn, phone, proofKey: key });
       if (r.error) setErr(r.error);
-      else setDone({ waitingUntil: r.waitingUntil ?? null });
+      else setDone({ activeUntil: r.activeUntil ?? null });
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : 'Could not send. Try again.');
     } finally { setBusy(false); }
@@ -164,7 +156,7 @@ export function MomoPay({ planId, planName, price, options, waitMinutes, pending
           </div>
           {err && <div className="form-msg error" role="alert">{err}</div>}
           <button className="btn btn-accent" disabled={busy} style={{ width: '100%' }}>{busy ? 'Sending…' : 'Activate my plan'}</button>
-          {waitMinutes > 0 && <p className="momo-note">You can start watching straight away for up to {waitText(waitMinutes)} while we confirm your payment.</p>}
+          <p className="momo-note">Your plan starts as soon as you tap Activate.</p>
         </div>
       </form>
     </div>

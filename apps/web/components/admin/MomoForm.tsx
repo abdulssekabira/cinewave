@@ -7,7 +7,7 @@ import { uploadPicture } from '@/lib/momo-upload';
 
 type Net = { on: boolean; code: string; name: string; steps: string; hasQr: boolean };
 
-export function MomoForm({ airtel, mtn, wait, alertEmail }: { airtel: Net; mtn: Net; wait: string; alertEmail: string }) {
+export function MomoForm({ airtel, mtn, instant, alertEmail }: { airtel: Net; mtn: Net; instant: boolean; alertEmail: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveMomoSettings, {});
   return (
     <form action={action}>
@@ -17,9 +17,10 @@ export function MomoForm({ airtel, mtn, wait, alertEmail }: { airtel: Net; mtn: 
       <NetFields n="mtn" v={mtn} />
       <div className="a-grid3">
         <div className="a-field">
-          <label htmlFor="mm-wait">Watch while waiting (minutes)</label>
-          <input id="mm-wait" name="wait_minutes" className="input" inputMode="numeric" defaultValue={wait || '90'} />
-          <small className="a-muted">0 = no watching until you confirm</small>
+          <label className="a-check" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input type="checkbox" name="instant" defaultChecked={instant} />
+            <span>Activate plans straight away<br /><small className="a-muted">Customers never see “pending”. Reject takes the time back.</small></span>
+          </label>
         </div>
         <div className="a-field" style={{ gridColumn: 'span 2' }}>
           <label htmlFor="mm-mail">Send payment alerts to (private)</label>

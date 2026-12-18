@@ -14,7 +14,7 @@ export const MOMO_DEFAULT_STEPS: Record<MomoNetwork, string> = {
 };
 
 export interface MomoOption { network: MomoNetwork; code: string; name: string; steps: string; hasQr: boolean }
-export interface MomoSettings { options: MomoOption[]; waitMinutes: number }
+export interface MomoSettings { options: MomoOption[]; instant: boolean }
 
 export async function getMomoSettings(sb: SupabaseClient): Promise<MomoSettings> {
   const { data } = await sb.from('site_settings').select('key, value').like('key', 'momo_%');
@@ -22,8 +22,7 @@ export async function getMomoSettings(sb: SupabaseClient): Promise<MomoSettings>
   const options = MOMO_NETWORKS
     .filter((n) => v(`momo_${n}_on`) === 'true' && v(`momo_${n}_code`))
     .map((n) => ({ network: n, code: v(`momo_${n}_code`), name: v(`momo_${n}_name`), steps: v(`momo_${n}_steps`) || MOMO_DEFAULT_STEPS[n], hasQr: Boolean(v(`momo_${n}_qr_key`)) }));
-  const wait = Number(v('momo_wait_minutes'));
-  return { options, waitMinutes: Number.isFinite(wait) && v('momo_wait_minutes') !== '' ? wait : 90 };
+  return { options, instant: v('momo_instant') !== 'false' };
 }
 
 export interface MomoPayment {

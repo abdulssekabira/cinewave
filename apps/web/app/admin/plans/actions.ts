@@ -202,9 +202,7 @@ export async function saveMomoSettings(_: FormState, form: FormData): Promise<Fo
     if (form.get(`${n}_qr_remove`) === 'on') rows.push({ key: `momo_${n}_qr_key`, value: null, updated_at: now });
     else if (qr) rows.push({ key: `momo_${n}_qr_key`, value: qr, updated_at: now });
   }
-  const wait = Number(t(form, 'wait_minutes') || '90');
-  if (!Number.isInteger(wait) || wait < 0 || wait > 1440) return { error: 'Waiting time must be 0 to 1440 minutes.' };
-  rows.push({ key: 'momo_wait_minutes', value: String(wait), updated_at: now });
+  rows.push({ key: 'momo_instant', value: form.get('instant') === 'on' ? 'true' : 'false', updated_at: now });
   const { error } = await sb.from('site_settings').upsert(rows, { onConflict: 'key' });
   if (error) return { error: error.message };
 

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 type Row = {
   id: string; created_at: string; user_id: string; email: string; username: string | null; plan_id: string; plan_name: string | null;
   amount: number; currency: string; network: MomoNetwork; txn: string; payer_phone: string | null; proof_key: string | null;
-  status: 'pending' | 'completed' | 'failed'; reject_reason: string | null; reviewed_at: string | null; waiting_until: string | null;
+  status: 'pending' | 'completed' | 'failed'; reject_reason: string | null; reviewed_at: string | null; active_until: string | null;
 };
 
 const TABS = [
@@ -26,7 +26,6 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   const tab = TABS.some((t) => t.id === s) ? s! : 'pending';
   const { data, error } = await sb.rpc('admin_momo_payments', { p_status: tab });
   const rows = (data ?? []) as Row[];
-  const now = Date.now();
 
   return (
     <>
@@ -34,8 +33,8 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
         <div>
           <h1>Mobile money payments</h1>
           <p className="a-muted" style={{ margin: '4px 0 0' }}>
-            For each payment, find the SMS on the merchant SIM with the <b>same transaction ID and amount</b>. Only then confirm.
-            Don’t confirm from the screenshot alone – screenshots can be faked.
+            Customers get their plan straight away. For each payment, find the SMS on the merchant SIM with the <b>same transaction ID and amount</b>:
+            <b> Confirm</b> sends their receipt, <b>Reject</b> takes the time back. Screenshots can be faked – trust the SMS.
           </p>
         </div>
         <Link href="/admin/plans#momo" className="btn btn-gray btn-small">Merchant code settings</Link>
@@ -72,7 +71,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
                 </div>
                 <div className="a-muted" style={{ fontSize: 13 }}>
                   Sent {fmtDateTime(r.created_at)}
-                  {r.status === 'pending' && r.waiting_until && new Date(r.waiting_until).getTime() > now ? ` · watching while waiting until ${fmtDateTime(r.waiting_until)}` : ''}
+                  {r.status === 'pending' ? (r.active_until ? ` · plan already active until ${fmtDateTime(r.active_until)}` : ' · NOT active until you confirm') : ''}
                   {r.reviewed_at ? ` · checked ${fmtDateTime(r.reviewed_at)}` : ''}
                   {r.reject_reason ? ` · “${r.reject_reason}”` : ''}
                 </div>

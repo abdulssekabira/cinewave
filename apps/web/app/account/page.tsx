@@ -27,7 +27,7 @@ export default async function AccountPage() {
   const momo = await myLatestMomo(sb).catch(() => null);
   const { data: receipts } = await sb.from('payments').select('id, merchant_ref, plan_id, amount, currency, created_at')
     .eq('user_id', user.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(20);
-  const momoRecent = momo && (momo.status === 'pending' || (momo.status === 'failed' && Date.now() - new Date(momo.created_at).getTime() < 7 * 864e5));
+  const momoRecent = momo && momo.status === 'failed' && Date.now() - new Date(momo.created_at).getTime() < 7 * 864e5;
   const ref = await myReferrals(sb).catch(() => null);
   const qr = ref ? await inviteQrSvg(ref.code) : null;
   const earned = ref ? ref.rewards >= ref.max_rewards : false;
@@ -55,9 +55,7 @@ export default async function AccountPage() {
         <h2>Membership</h2>
         {momo && momoRecent && (
           <div className={`momo-status ${momo.status}`} role="status">
-            {momo.status === 'pending'
-              ? <>⏳ Your {MOMO_LABEL[momo.network]} payment (ID <b>{momo.confirmation_code}</b>) is being checked. Your plan starts as soon as it’s confirmed.</>
-              : <>❌ We couldn’t confirm your {MOMO_LABEL[momo.network]} payment (ID <b>{momo.confirmation_code}</b>).{momo.reject_reason ? ` ${momo.reject_reason}` : ''} If you did pay, contact us with the SMS.</>}
+            ❌ We couldn’t confirm your {MOMO_LABEL[momo.network]} payment (ID <b>{momo.confirmation_code}</b>).{momo.reject_reason ? ` ${momo.reject_reason}` : ''} If you did pay, contact us with the SMS.
           </div>
         )}
         {sub?.current_period_end && (

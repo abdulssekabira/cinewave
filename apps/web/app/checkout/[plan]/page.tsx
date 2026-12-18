@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { formatPrice, getMomoSettings, myLatestMomo, periodLabel, type Plan } from '@cinewave/shared';
+import { formatPrice, getMomoSettings, periodLabel, type Plan } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { pesapalSandbox } from '@/lib/pesapal';
 import { CheckoutForm } from '@/components/CheckoutForm';
@@ -26,7 +26,7 @@ export default async function Checkout({ params, searchParams }: Props) {
   ].filter(Boolean) as { value: string; label: string; price: string }[];
   if (!options.length) notFound();
 
-  const [momo, latest] = await Promise.all([getMomoSettings(sb), myLatestMomo(sb)]);
+  const momo = await getMomoSettings(sb);
   const monthLabel = (plan.period_months ?? 1) === 12 ? '1 year' : (plan.period_months ?? 1) === 1 ? '1 month' : periodLabel(plan.period_months);
   const sandbox = pesapalSandbox();
 
@@ -43,8 +43,6 @@ export default async function Checkout({ params, searchParams }: Props) {
           planName={plan.name}
           price={formatPrice(plan.price_cents, plan.currency)}
           options={momo.options}
-          waitMinutes={momo.waitMinutes}
-          pending={latest?.status === 'pending' ? latest : null}
         />
         {!sandbox && (
           <details style={{ marginTop: 24 }}>
