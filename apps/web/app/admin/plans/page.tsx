@@ -9,6 +9,8 @@ import { AppLinkForm } from '@/components/admin/AppLinkForm';
 import { ReferralForm } from '@/components/admin/ReferralForm';
 import { PromoForm } from '@/components/admin/PromoForm';
 import { ContactForm } from '@/components/admin/ContactForm';
+import { MomoForm } from '@/components/admin/MomoForm';
+import { serverSecret } from '@/lib/server-secret';
 
 function plans_for_promo(p: unknown) {
   return ((p ?? []) as { id: string; name: string }[]).map((x) => ({ id: x.id, name: x.name }));
@@ -36,6 +38,12 @@ export default async function AdminPlans() {
   const { count: promoGiven } = await sb.from('subscriptions').select('id', { count: 'exact', head: true }).like('provider_ref', 'promo-signup-%');
   const promoPlans = plans_for_promo(p);
   const sandbox = pesapalSandbox();
+  const secret = serverSecret();
+  const alertEmail = ready && secret ? String((await sb.rpc('server_kv_get', { s: secret, k: 'momo_alert_email' })).data ?? '') : '';
+  const net = (n: 'airtel' | 'mtn') => ({
+    on: setting(`momo_${n}_on`) === 'true', code: setting(`momo_${n}_code`), name: setting(`momo_${n}_name`),
+    steps: setting(`momo_${n}_steps`), hasQr: Boolean(setting(`momo_${n}_qr_key`)),
+  });
   const plans = (p ?? []) as Plan[];
   const count = (id: string) => (subs ?? []).filter((s) => s.plan_id === id).length;
 
@@ -81,6 +89,13 @@ export default async function AdminPlans() {
           times={setting('referral_max_rewards') || '1'}
           stats={{ joined: refJoined ?? 0, rewarded: refRewarded ?? 0 }}
         />
+      </section>
+      <section className="a-card" style={{ marginTop: 24 }} id="momo">
+        <h2>Mobile money (merchant code)</h2>
+        <p className="a-muted" style={{ marginTop: -4 }}>
+          People pay your merchant code, then send a screenshot and the transaction ID. You check the SMS on the merchant SIM and confirm in <a href="/admin/payments">Payments</a>.
+        </p>
+        <MomoForm airtel={net('airtel')} mtn={net('mtn')} wait={setting('momo_wait_minutes')} alertEmail={alertEmail} />
       </section>
       <section className="a-card" style={{ marginTop: 24 }} id="app">
         <h2>Android app download</h2>

@@ -5,6 +5,9 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/supabase/server';
 import { pesapalSandbox, startCheckout } from '@/lib/pesapal';
+import { revalidatePath } from 'next/cache';
+import { serverSecret } from '@/lib/server-secret';
+import { esc, sendEmail } from '@/lib/email';
 
 export type CheckoutState = { error?: string };
 
@@ -47,4 +50,54 @@ export async function checkout(_: CheckoutState, form: FormData): Promise<Checko
     return { error: e instanceof Error ? e.message : 'Could not reach the payment service. Try again.' };
   }
   redirect(url);
+}
+
+// ------------------------------------------------------------ mobile money merchant code
+
+export type MomoResult = { error?: string; ok?: boolean; waitingUntil?: string | null };
+
+/** The viewer paid the merchant code and sends the screenshot (already uploaded) and transaction ID. */
+export async function submitMomo(input: { plan: string; network: string; txn: string; phone: string; proofKey: string }): Promise<MomoResult> {
+  const { sb, user } = await getUser();
+  if (!user) return { error: 'Sign in first.' };
+  const { data: pay, error } = await sb.rpc('submit_momo_payment', {
+    p_plan: input.plan, p_network: input.network, p_txn: input.txn, p_phone: input.phone || null, p_proof: input.proofKey,
+  });
+  if (error || !pay) return { error: error?.message?.replace(/^.*?: /, '') ?? 'Could not send. Try again.' };
+
+  // email alert to GLE Movies (once)
+  try {
+    const { data: fresh } = await sb.rpc('momo_mark_alerted', { p_id: pay.id });
+    const secret = serverSecret();
+    if (fresh && secret) {
+      const { data: to } = await sb.rpc('server_kv_get', { s: secret, k: 'momo_alert_email' });
+      const [{ data: p }, { data: prof }] = await Promise.all([
+        sb.from('plans').select('name').eq('id', input.plan).maybeSingle(),
+        sb.from('profiles').select('username, display_name').eq('id', user.id).maybeSingle(),
+      ]);
+      const net = input.network === 'mtn' ? 'MTN' : 'Airtel';
+      const amount = `${pay.currency} ${Number(pay.amount).toLocaleString('en-US')}`;
+      const site = await origin();
+      if (to) {
+        await sendEmail(String(to), `New ${net} payment: ${p?.name ?? input.plan} · ${amount}`, `
+          <div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
+            <h2 style="margin:0 0 10px">New ${net} payment to check</h2>
+            <p><b>${esc(p?.name ?? input.plan)}</b> · ${esc(amount)}</p>
+            <p>Transaction ID: <b>${esc(pay.confirmation_code)}</b><br>
+            Paid from: ${esc(pay.payer_phone ?? 'not given')}<br>
+            Account: ${esc(prof?.username ?? prof?.display_name ?? '')} (${esc(user.email ?? '')})</p>
+            <p>Check the SMS on the merchant SIM for this transaction ID and amount, then confirm or reject:</p>
+            <p><a href="${site}/admin/payments" style="background:#e5192e;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Open payments</a></p>
+          </div>`);
+      }
+    }
+  } catch { /* the bell notification still shows it */ }
+
+  revalidatePath('/account');
+  let waitingUntil: string | null = null;
+  if (pay.temp_sub_id) {
+    const { data: s } = await sb.from('subscriptions').select('current_period_end').eq('id', pay.temp_sub_id).maybeSingle();
+    waitingUntil = s?.current_period_end ?? null;
+  }
+  return { ok: true, waitingUntil };
 }

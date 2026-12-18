@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { formatPrice, periodLabel, type Plan } from '@cinewave/shared';
+import { formatPrice, getMomoSettings, myLatestMomo, periodLabel, type Plan } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { pesapalSandbox } from '@/lib/pesapal';
 import { CheckoutForm } from '@/components/CheckoutForm';
+import { MomoPay } from '@/components/MomoPay';
 
 export const metadata: Metadata = { title: 'Checkout' };
 
@@ -25,11 +26,44 @@ export default async function Checkout({ params, searchParams }: Props) {
   ].filter(Boolean) as { value: string; label: string; price: string }[];
   if (!options.length) notFound();
 
+  const [momo, latest] = await Promise.all([getMomoSettings(sb), myLatestMomo(sb)]);
+  const monthLabel = (plan.period_months ?? 1) === 12 ? '1 year' : (plan.period_months ?? 1) === 1 ? '1 month' : periodLabel(plan.period_months);
+  const sandbox = pesapalSandbox();
+
+  if (momo.options.length && plan.price_cents) {
+    return (
+      <div className="page" style={{ maxWidth: 560 }}>
+        <Link href="/plans" className="btn btn-gray btn-small" style={{ marginBottom: 20 }}>← Plans</Link>
+        <h1 className="page-title">{plan.name}</h1>
+        <p style={{ color: 'var(--text-muted)', marginTop: -6 }}>
+          {formatPrice(plan.price_cents, plan.currency)} for {monthLabel}{plan.max_devices ? ` · up to ${plan.max_devices} devices` : ''}
+        </p>
+        <MomoPay
+          planId={plan.id}
+          planName={plan.name}
+          price={formatPrice(plan.price_cents, plan.currency)}
+          options={momo.options}
+          waitMinutes={momo.waitMinutes}
+          pending={latest?.status === 'pending' ? latest : null}
+        />
+        {!sandbox && (
+          <details style={{ marginTop: 24 }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Other ways to pay (card, Pesapal)</summary>
+            <CheckoutForm planId={plan.id} options={options} initial={options[options.length - 1].value} email={user.email ?? ''} />
+          </details>
+        )}
+        <p style={{ color: 'var(--text-faint)', fontSize: 13, marginTop: 20 }}>
+          Your plan does not renew automatically. Buy more time whenever you like and it’s added on.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="page" style={{ maxWidth: 560 }}>
       <Link href="/plans" className="btn btn-gray btn-small" style={{ marginBottom: 20 }}>← Plans</Link>
       <h1 className="page-title">{plan.name}</h1>
-      {pesapalSandbox() && (
+      {sandbox && (
         <div className="form-msg" style={{ background: 'rgba(255,182,72,.12)', color: '#ffb648' }}>
           <b>Test mode:</b> payments go to Pesapal’s test system. No real money is charged.
         </div>

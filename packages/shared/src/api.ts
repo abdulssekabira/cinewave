@@ -398,7 +398,7 @@ export async function getUnreadCount(sb: SupabaseClient): Promise<number> {
 /** New notifications not yet shown as a pop-up (last 14 days). */
 export async function getPopupNotifications(sb: SupabaseClient): Promise<AppNotification[]> {
   const since = new Date(Date.now() - 14 * 86400000).toISOString();
-  const { data } = await sb.from('notifications').select('*').is('popup_shown_at', null).gte('created_at', since)
+  const { data } = await sb.from('notifications').select('*').eq('kind', 'new_episode').is('popup_shown_at', null).gte('created_at', since)
     .order('created_at', { ascending: false }).limit(5);
   return (data ?? []) as AppNotification[];
 }

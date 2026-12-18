@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { daysLeft, formatPrice, getActiveSubscription, getPlans, getProfile, periodShort, PLAN_LABEL } from '@cinewave/shared';
 import { Button, ErrorState, Loading, ScreenTitle, type IconName } from '@/components/ui';
@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { PLAY_STORE } from '@/lib/store';
 import { removeAllDownloads } from '@/lib/downloads';
 import { supabase } from '@/lib/supabase';
+import { SITE } from '@/lib/api';
 import { colors, F, radius } from '@/lib/theme';
 import { useAsync } from '@/lib/useAsync';
 
@@ -110,7 +111,13 @@ export default function Profile() {
 
         {!PLAY_STORE && <Text style={styles.h2}>Plans</Text>}
         {!PLAY_STORE && data.plans.map((p) => (
-          <View key={p.id} style={[styles.plan, current === p.id && { borderColor: colors.accent }]}>
+          <Pressable
+            key={p.id}
+            onPress={() => p.price_cents && Linking.openURL(`${SITE}/checkout/${p.id}`).catch(() => {})}
+            disabled={!p.price_cents}
+            style={[styles.plan, current === p.id && { borderColor: colors.accent }]}
+            accessibilityLabel={p.price_cents ? `Pay for ${p.name}` : p.name}
+          >
             <View style={{ flex: 1 }}>
               <Text style={styles.planName}>{p.name}</Text>
               <Text style={styles.planText}>
@@ -125,15 +132,16 @@ export default function Profile() {
             <Text style={styles.price}>
               {formatPrice(p.price_cents, p.currency)}
               {p.price_cents ? <Text style={styles.per}> {periodShort(p.period_months)}</Text> : null}
+              {p.price_cents ? <Text style={styles.per}>{'\n'}Pay ›</Text> : null}
             </Text>
-          </View>
+          </Pressable>
         ))}
         <Text style={styles.h2}>Help & contact</Text>
         <HelpLine title={PLAY_STORE ? 'Questions or trouble signing in? Talk to us.' : 'Questions, payments or trouble signing in? Talk to us.'} style={{ marginTop: 4, alignItems: 'flex-start' }} />
 
         {!PLAY_STORE && (
           <Text style={styles.note}>
-            To subscribe or add more time, visit glemovies.com in your browser and pay with MTN MoMo, Airtel Money or card. Your plan then works here straight away.
+            Tap a plan to pay with mobile money on glemovies.com (sign in there with the same account). Your plan then works here straight away.
           </Text>
         )}
 

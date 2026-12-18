@@ -4,6 +4,7 @@ import { putObject } from '@/lib/r2';
 
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin';
+import { serverSecret } from '@/lib/server-secret';
 
 export type FormState = { error?: string; message?: string };
 
@@ -177,4 +178,44 @@ export async function saveContactSettings(_: FormState, form: FormData): Promise
   if (error) return { error: error.message };
   for (const path of ['/terms', '/privacy', '/refunds', '/copyright', '/contact', '/admin/plans']) revalidatePath(path);
   return { message: 'Saved. The policy and contact pages now show these details.' };
+}
+
+/** Mobile money merchant codes (Airtel, MTN), their QR pictures, the wait time and the alert email. */
+export async function saveMomoSettings(_: FormState, form: FormData): Promise<FormState> {
+  const { sb, isAdmin } = await requireAdmin();
+  if (!isAdmin) return { error: 'Only the owner can change this.' };
+  const now = new Date().toISOString();
+  const rows: { key: string; value: string | null; updated_at: string }[] = [];
+  for (const n of ['airtel', 'mtn'] as const) {
+    const on = form.get(`${n}_on`) === 'on';
+    const code = t(form, `${n}_code`).replace(/\s+/g, '').slice(0, 30);
+    if (on && !code) return { error: `Type the ${n === 'mtn' ? 'MTN' : 'Airtel'} merchant code, or switch it off.` };
+    if (code && !/^[A-Za-z0-9*#-]{3,30}$/.test(code)) return { error: 'The merchant code should be numbers (and letters) only.' };
+    const qr = t(form, `${n}_qr_key`);
+    if (qr && !new RegExp(`^momo/qr/${n}-[A-Za-z0-9._-]+$`).test(qr)) return { error: 'Upload the QR picture again.' };
+    rows.push(
+      { key: `momo_${n}_on`, value: on ? 'true' : 'false', updated_at: now },
+      { key: `momo_${n}_code`, value: code || null, updated_at: now },
+      { key: `momo_${n}_name`, value: t(form, `${n}_name`).slice(0, 80) || null, updated_at: now },
+      { key: `momo_${n}_steps`, value: t(form, `${n}_steps`).slice(0, 600) || null, updated_at: now },
+    );
+    if (form.get(`${n}_qr_remove`) === 'on') rows.push({ key: `momo_${n}_qr_key`, value: null, updated_at: now });
+    else if (qr) rows.push({ key: `momo_${n}_qr_key`, value: qr, updated_at: now });
+  }
+  const wait = Number(t(form, 'wait_minutes') || '90');
+  if (!Number.isInteger(wait) || wait < 0 || wait > 1440) return { error: 'Waiting time must be 0 to 1440 minutes.' };
+  rows.push({ key: 'momo_wait_minutes', value: String(wait), updated_at: now });
+  const { error } = await sb.from('site_settings').upsert(rows, { onConflict: 'key' });
+  if (error) return { error: error.message };
+
+  const email = t(form, 'alert_email').slice(0, 120);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'The alert email doesn’t look right.' };
+  const secret = serverSecret();
+  if (secret) {
+    const { error: e2 } = await sb.rpc('server_kv_set', { s: secret, k: 'momo_alert_email', v: email });
+    if (e2) return { error: e2.message };
+  }
+  revalidatePath('/admin/plans');
+  revalidatePath('/plans');
+  return { message: 'Saved. People now see these payment options when they choose a plan.' };
 }

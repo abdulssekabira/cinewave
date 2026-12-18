@@ -63,7 +63,7 @@ export default async function PlansPage() {
         ))}
       </div>
       <p style={{ color: 'var(--text-faint)', fontSize: 13, marginTop: 20 }}>
-        Pay with MTN Mobile Money, Airtel Money or Visa/Mastercard.
+        Pay with mobile money (Airtel Money). No automatic renewals.
       </p>
     </div>
   );
