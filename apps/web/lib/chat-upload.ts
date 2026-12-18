@@ -1,5 +1,6 @@
 'use client';
 
+import type { ChatMedia } from '@cinewave/shared';
 import { finishChatMedia, signChatParts, startChatMedia } from '@/app/chat/media-actions';
 
 /** Size of a picture or video, read from the file (so the chat can keep its shape). */
@@ -25,19 +26,19 @@ export function mediaSize(file: File): Promise<{ w: number | null; h: number | n
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Uploads the original file in pieces (3 at a time, retried), then posts it to the chat. */
-export async function postChatMedia(file: File, caption: string, onProgress: (pct: number) => void) {
-  const dims = await mediaSize(file);
+/** Uploads one original file in pieces (3 at a time, retried) and returns it ready to attach to a message. */
+export async function uploadChatFile(file: File, onProgress: (pct: number) => void): Promise<ChatMedia> {
+  const dims = file.type.startsWith('image/') || file.type.startsWith('video/') ? await mediaSize(file) : { w: null, h: null };
   const s = await startChatMedia({ name: file.name, size: file.size, type: file.type });
   if ('error' in s && s.error) throw new Error(s.error);
-  const { key, uploadId, kind, partSize } = s as { key: string; uploadId: string; kind: 'image' | 'video'; partSize: number };
+  const { key, uploadId, kind, partSize } = s as { key: string; uploadId: string; kind: ChatMedia['type']; partSize: number };
 
   const total = Math.max(1, Math.ceil(file.size / partSize));
   const queue = Array.from({ length: total }, (_, i) => i + 1);
   const etags: { n: number; etag: string }[] = [];
   const live = new Map<number, number>();
   let sent = 0;
-  const report = () => onProgress(Math.min(99, ((sent + [...live.values()].reduce((a, b) => a + b, 0)) / file.size) * 100));
+  const report = () => onProgress(Math.min(99, ((sent + [...live.values()].reduce((a, b) => a + b, 0)) / Math.max(1, file.size)) * 100));
 
   const put = (url: string, blob: Blob, n: number) => new Promise<string>((resolve, reject) => {
     const x = new XMLHttpRequest();
@@ -71,7 +72,23 @@ export async function postChatMedia(file: File, caption: string, onProgress: (pc
     }
   }
   await Promise.all([worker(), worker(), worker()]);
-  const done = await finishChatMedia(key, uploadId, etags, { kind, caption, w: dims.w, h: dims.h, size: file.size });
+  const done = await finishChatMedia(key, uploadId, etags);
   if ('error' in done && done.error) throw new Error(done.error);
   onProgress(100);
+  return { key, type: kind, w: dims.w, h: dims.h, size: file.size, name: file.name };
+}
+
+/** Voice note: uploads the recording to this person's voice folder. */
+export async function uploadVoice(blob: Blob, seconds: number): Promise<ChatMedia> {
+  const type = (blob.type || 'audio/webm').split(';')[0];
+  const r = await fetch('/api/chat/voice-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type }) });
+  const j = (await r.json().catch(() => ({}))) as { key?: string; url?: string; contentType?: string; error?: string };
+  if (!r.ok || !j.url || !j.key) throw new Error(j.error ?? 'Could not send the voice message.');
+  for (let attempt = 1; ; attempt++) {
+    const up = await fetch(j.url, { method: 'PUT', body: blob, headers: { 'Content-Type': j.contentType ?? type } }).catch(() => null);
+    if (up?.ok) break;
+    if (attempt >= 4) throw new Error('Could not upload the voice message. Check your connection.');
+    await sleep(1500 * attempt);
+  }
+  return { key: j.key, type: 'audio', size: blob.size, duration: Math.round(seconds) };
 }

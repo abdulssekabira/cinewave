@@ -150,6 +150,14 @@ export async function putObject(key: string, body: ArrayBuffer, contentType: str
   }
 }
 
+/** A link the phone or browser can upload one file to directly (PUT), valid for `seconds`. */
+export async function presignPut(key: string, seconds = 3600) {
+  const u = new URL(objectUrl(key));
+  u.searchParams.set('X-Amz-Expires', String(seconds));
+  const signed = await aws().sign(u.toString(), { method: 'PUT', aws: { signQuery: true } });
+  return signed.url;
+}
+
 /** Removes a file (and a half-finished upload of it). Missing files are fine. */
 export async function deleteObject(key: string, uploadId?: string | null) {
   if (uploadId) {

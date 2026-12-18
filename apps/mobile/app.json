@@ -14,7 +14,6 @@
         "backgroundColor": "#0b0b0d"
       },
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -44,6 +43,12 @@
         "expo-notifications",
         {
           "color": "#e50914"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "GLE Movies uses the microphone only when you record a voice message in GLE Chat."
         }
       ]
     ],

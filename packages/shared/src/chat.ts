@@ -13,16 +13,72 @@ export interface ChatMessage {
   deleted_at: string | null;
   /** Posters and trailers posted by GLE Movies (original quality). */
   media_key?: string | null;
-  media_type?: 'image' | 'video' | null;
+  media_type?: 'image' | 'video' | 'audio' | 'file' | null;
   media_w?: number | null;
   media_h?: number | null;
+  /** Several attachments (albums, files, voice notes). */
+  media?: ChatMedia[] | null;
+  reply_to?: number | null;
+  reply_preview?: { author: string; text: string } | null;
+  edited_at?: string | null;
+  pinned_at?: string | null;
+  reactions?: Record<string, number> | null;
+  link_preview?: LinkPreview | null;
 }
 
+export interface ChatMedia {
+  key: string;
+  type: 'image' | 'video' | 'audio' | 'file';
+  w?: number | null;
+  h?: number | null;
+  size?: number | null;
+  name?: string | null;
+  /** seconds (voice notes, videos) */
+  duration?: number | null;
+}
+
+export interface LinkPreview { url: string; title?: string | null; description?: string | null; image?: string | null; site?: string | null }
+
+export const CHAT_REACTIONS = ['👍', '❤️', '😂', '🔥', '😮', '😢', '🙏', '👏'] as const;
+
+/** Attachments of a message (older messages kept one picture/video in media_key). */
+export function chatItems(m: ChatMessage): ChatMedia[] {
+  if (m.media?.length) return m.media;
+  if (m.media_key && m.media_type) return [{ key: m.media_key, type: m.media_type, w: m.media_w, h: m.media_h }];
+  return [];
+}
+
+/** First link in a text, for previews. */
+export function firstLink(text: string): string | null {
+  const m = /(https?:\/\/[^\s]+|www\.[^\s]+)/i.exec(text);
+  if (!m) return null;
+  const u = m[1].replace(/[),.!?]+$/, '');
+  return u.startsWith('http') ? u : `https://${u}`;
+}
+
+/** Splits text into plain parts and links, so links can be tapped. */
+export function linkParts(text: string): { text: string; href?: string }[] {
+  const out: { text: string; href?: string }[] = [];
+  const re = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const raw = m[1].replace(/[),.!?]+$/, '');
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: raw, href: raw.startsWith('http') ? raw : `https://${raw}` });
+    last = m.index + raw.length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+export const voiceClock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
 /** Address of a chat picture or video (redirects to the stored original). */
-export const chatMediaPath = (id: number) => `/api/chat/media/${id}`;
+export const chatMediaPath = (id: number, i = 0) => `/api/chat/media/${id}${i ? `?i=${i}` : ''}`;
 
 export const CHAT_ROOM = 'general';
-const COLS = 'id, user_id, author, badge, body, spoiler, created_at, deleted_at, media_key, media_type, media_w, media_h';
+const COLS = 'id, user_id, author, badge, body, spoiler, created_at, deleted_at, media_key, media_type, media_w, media_h, media, reply_to, reply_preview, edited_at, pinned_at, reactions, link_preview';
 
 export const CHAT_BADGE: Record<string, { label: string; bg: string; fg: string }> = {
   admin: { label: 'ADMIN', bg: '#e5192e', fg: '#fff' },
@@ -44,6 +100,53 @@ export async function sendChat(sb: SupabaseClient, body: string, spoiler = false
   const { data, error } = await sb.rpc('send_chat', { p_body: body, p_spoiler: spoiler });
   if (error) return { error: error.message.replace(/^.*?: /, '') || 'Could not send.' };
   return { message: data as ChatMessage };
+}
+
+/** Sends a message with optional reply, attachments and link preview. */
+export async function sendChat2(
+  sb: SupabaseClient,
+  o: { body?: string; spoiler?: boolean; replyTo?: number | null; media?: ChatMedia[] | null; link?: LinkPreview | null },
+): Promise<{ message?: ChatMessage; error?: string }> {
+  const { data, error } = await sb.rpc('send_chat2', {
+    p_body: o.body ?? '', p_spoiler: o.spoiler ?? false, p_reply_to: o.replyTo ?? null,
+    p_media: o.media?.length ? o.media : null, p_link: o.link ?? null,
+  });
+  if (error) return { error: error.message.replace(/^.*?: /, '') || 'Could not send.' };
+  return { message: data as ChatMessage };
+}
+
+export async function reactChat(sb: SupabaseClient, id: number, emoji: string | null) {
+  const { data, error } = await sb.rpc('react_chat', { p_id: id, p_emoji: emoji });
+  return error ? null : (data as Record<string, number>);
+}
+
+/** Which reaction this viewer gave, per message. */
+export async function myReactions(sb: SupabaseClient, ids: number[]): Promise<Map<number, string>> {
+  if (!ids.length) return new Map();
+  const { data } = await sb.from('chat_reactions').select('message_id, emoji').in('message_id', ids);
+  return new Map(((data ?? []) as { message_id: number; emoji: string }[]).map((r) => [Number(r.message_id), r.emoji]));
+}
+
+export async function pinChat(sb: SupabaseClient, id: number, on: boolean) {
+  const { error } = await sb.rpc('admin_chat_pin', { p_id: id, p_on: on });
+  return error?.message ?? null;
+}
+
+export async function editChat(sb: SupabaseClient, id: number, body: string) {
+  const { error } = await sb.rpc('edit_chat', { p_id: id, p_body: body });
+  return error?.message ?? null;
+}
+
+export async function deleteOwnChat(sb: SupabaseClient, id: number) {
+  const { error } = await sb.rpc('delete_own_chat', { p_id: id });
+  return error?.message ?? null;
+}
+
+/** The pinned message, if any. */
+export async function getPinned(sb: SupabaseClient): Promise<ChatMessage | null> {
+  const { data } = await sb.from('chat_messages').select(COLS).eq('room', CHAT_ROOM).is('deleted_at', null)
+    .not('pinned_at', 'is', null).order('pinned_at', { ascending: false }).limit(1).maybeSingle();
+  return (data as ChatMessage | null) ?? null;
 }
 
 export async function reportChat(sb: SupabaseClient, id: number) {
@@ -84,6 +187,8 @@ export function subscribeChat(
   handlers: {
     onMessage: (m: ChatMessage) => void;
     onRemove: (id: number) => void;
+    /** Edits, reactions and pins arrive as updates. */
+    onUpdate?: (m: ChatMessage) => void;
     onOnline?: (n: number) => void;
     presenceKey?: string;
   },
@@ -98,6 +203,7 @@ export function subscribeChat(
   ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `room=eq.${CHAT_ROOM}` }, (p) => {
     const m = p.new as ChatMessage;
     if (m.deleted_at) handlers.onRemove(m.id);
+    else handlers.onUpdate?.(m);
   });
   if (handlers.onOnline) {
     ch.on('presence', { event: 'sync' }, () => handlers.onOnline!(Object.keys(ch.presenceState()).length));
@@ -156,7 +262,9 @@ export async function latestAdminPost(sb: SupabaseClient): Promise<ChatMessage |
     .eq('room', CHAT_ROOM).eq('badge', 'admin').is('deleted_at', null)
     .gt('created_at', new Date(Date.now() - 3 * 864e5).toISOString())
     .order('id', { ascending: false }).limit(1).maybeSingle();
-  return (data as ChatMessage | null) ?? null;
+  const m = (data as ChatMessage | null) ?? null;
+  // the pop-up shows a picture/video or text; voice notes and files stay in the chat
+  return m && (m.body || m.media_key) ? m : null;
 }
 
 /** Records that this viewer has seen the chat up to message `lastId` (for "seen by" counts). */

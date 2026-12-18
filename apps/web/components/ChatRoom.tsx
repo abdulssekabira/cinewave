@@ -3,17 +3,24 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  banFromChat, CHAT_BADGE, chatColor, chatMediaPath, chatTime, clearChat, deleteChatMessage, getChat, reportChat,
-  sendChat, setChatNotify, subscribeChat, type ChatMessage, getChatPostViews, markChatSeenOnServer,
+  banFromChat, CHAT_BADGE, CHAT_REACTIONS, chatColor, chatItems, chatMediaPath, chatTime, clearChat, deleteChatMessage,
+  deleteOwnChat, editChat, firstLink, getChat, getChatPostViews, getPinned, linkParts, markChatSeenOnServer, myReactions,
+  pinChat, reactChat, reportChat, sendChat2, setChatNotify, subscribeChat, voiceClock,
+  type ChatMedia, type ChatMessage, type LinkPreview,
 } from '@cinewave/shared';
 import { browserClient } from '@/lib/supabase/browser';
 import { markChatSeen } from '@/lib/chat-unread';
-import { postChatMedia } from '@/lib/chat-upload';
+import { uploadChatFile, uploadVoice } from '@/lib/chat-upload';
 import { viewerId } from '@/lib/viewer-id';
 import { PosterEditor } from './PosterEditor';
 import { setWebChatNotify } from './ChatNotifier';
 
 type Props = { initial: ChatMessage[]; userId: string | null; isAdmin: boolean; notify: boolean };
+type Pending = { id: string; name: string; pct: number; item?: ChatMedia; preview?: string; failed?: string };
+
+const MAX_VOICE = 300;
+const sizeText = (b?: number | null) =>
+  !b ? '' : b > 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b > 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
 
 export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props) {
   const sb = browserClient();
@@ -27,38 +34,23 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   const [menu, setMenu] = useState<number | null>(null);
   const [notify, setNotify] = useState(notifyInit);
   const [older, setOlder] = useState(initial.length >= 80);
-  const [upload, setUpload] = useState<{ name: string; pct: number } | null>(null);
-  const [full, setFull] = useState<ChatMessage | null>(null);
+  const [full, setFull] = useState<{ id: number; i: number; alt: string } | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [pinned, setPinned] = useState<ChatMessage | null>(null);
+  const [mine, setMine] = useState<Map<number, string>>(new Map());
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [poster, setPoster] = useState<File | null>(null);
+  const [rec, setRec] = useState<{ secs: number } | null>(null);
+  const [flash, setFlash] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const [editing, setEditing] = useState<File | null>(null);
-
-  // GLE Movies posts a poster or trailer (original quality); the text box is the caption.
-  // Pictures open the poster editor first so you can write on them.
-  function pick(file: File | undefined) {
-    if (!file || upload) return;
-    if (file.type.startsWith('image/') && file.type !== 'image/gif') setEditing(file);
-    else attach(file);
-  }
-
-  async function attach(file: File | undefined) {
-    if (!file || upload) return;
-    setErr(null);
-    setUpload({ name: file.name, pct: 0 });
-    try {
-      await postChatMedia(file, text.trim(), (pct) => setUpload({ name: file.name, pct }));
-      setText(''); stick.current = true;
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Upload failed.');
-    } finally {
-      setUpload(null);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  }
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const maxLen = isAdmin ? 4000 : 500;
 
+  // ---------------------------------------------------------------- layout
   // Phone keyboards cover the bottom of the page: size the chat to the part
   // of the screen that's still visible, so the typing box stays in view.
   useEffect(() => {
@@ -81,12 +73,40 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
     return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
   }, []);
 
+  // grow the typing box with its text (up to a few lines)
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(160, el.scrollHeight)}px`;
+  }, [text]);
+
+  // ---------------------------------------------------------------- live
   useEffect(() => subscribeChat(sb, {
     presenceKey: userId ?? undefined,
     onMessage: (m) => setMsgs((xs) => (xs.some((x) => x.id === m.id) ? xs : [...xs, m].slice(-400))),
-    onRemove: (id) => setMsgs((xs) => xs.filter((x) => x.id !== id)),
+    onRemove: (id) => {
+      setMsgs((xs) => xs.filter((x) => x.id !== id));
+      setPinned((p) => (p?.id === id ? null : p));
+    },
+    onUpdate: (m) => {
+      setMsgs((xs) => xs.map((x) => (x.id === m.id ? { ...x, ...m } : x)));
+      setPinned((p) => (m.pinned_at ? (!p || p.id === m.id || new Date(m.pinned_at) >= new Date(p.pinned_at ?? 0) ? m : p) : p?.id === m.id ? null : p));
+    },
     onOnline: setOnline,
   }), [sb, userId]);
+
+  useEffect(() => { getPinned(sb).then(setPinned).catch(() => {}); }, [sb]);
+
+  // which reaction I gave on the messages on screen
+  const askedReactions = useRef(new Set<number>());
+  useEffect(() => {
+    if (!userId) return;
+    const ids = msgs.map((m) => m.id).filter((id) => !askedReactions.current.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => askedReactions.current.add(id));
+    myReactions(sb, ids).then((r) => setMine((cur) => new Map([...cur, ...r]))).catch(() => {});
+  }, [msgs, sb, userId]);
 
   // Everything shown here counts as read (clears the menu badge).
   const seenSent = useRef(0);
@@ -119,19 +139,151 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   };
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim() || busy) return;
+  async function jumpTo(id: number) {
+    let el = document.getElementById(`m${id}`);
+    if (!el) {
+      // load earlier messages until we reach it (a few pages at most)
+      let first = msgs[0]?.id;
+      let all = msgs;
+      for (let n = 0; n < 5 && first && first > id; n++) {
+        const more = await getChat(sb, 80, first);
+        if (!more.length) break;
+        all = [...more, ...all];
+        first = more[0].id;
+      }
+      stick.current = false;
+      setMsgs(all);
+      await new Promise((r) => setTimeout(r, 50));
+      el = document.getElementById(`m${id}`);
+    }
+    if (!el) return;
+    stick.current = false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setFlash(id);
+    setTimeout(() => setFlash(null), 1600);
+  }
+
+  // ---------------------------------------------------------------- admin attachments
+  // GLE Movies can post any files: several pictures become an album, videos play,
+  // other files download. A single picture opens the poster editor first.
+  function pick(files: FileList | null) {
+    if (!files?.length) return;
+    const arr = [...files].slice(0, 10 - pending.length);
+    if (arr.length === 1 && arr[0].type.startsWith('image/') && arr[0].type !== 'image/gif' && !pending.length) {
+      setPoster(arr[0]);
+      return;
+    }
+    arr.forEach(attach);
+  }
+
+  function attach(file: File) {
+    const id = Math.random().toString(36).slice(2);
+    const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
+    setPending((p) => [...p, { id, name: file.name, pct: 0, preview }]);
+    uploadChatFile(file, (pct) => setPending((p) => p.map((x) => (x.id === id ? { ...x, pct } : x))))
+      .then((item) => setPending((p) => p.map((x) => (x.id === id ? { ...x, pct: 100, item } : x))))
+      .catch((e) => setPending((p) => p.map((x) => (x.id === id ? { ...x, failed: e instanceof Error ? e.message : 'Upload failed' } : x))));
+  }
+
+  const uploading = pending.some((p) => !p.item && !p.failed);
+
+  // ---------------------------------------------------------------- sending
+  async function send(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (busy || uploading) return;
+    const body = text.trim();
+    const items = pending.filter((p) => p.item).map((p) => p.item!);
+    if (editing) {
+      setBusy(true);
+      const er = await editChat(sb, editing.id, body);
+      setBusy(false);
+      if (er) return setErr(er.replace(/^.*?: /, ''));
+      setMsgs((xs) => xs.map((x) => (x.id === editing.id ? { ...x, body, edited_at: new Date().toISOString() } : x)));
+      setEditing(null); setText('');
+      return;
+    }
+    if (!body && !items.length) return;
     setBusy(true); setErr(null);
-    const r = await sendChat(sb, text, spoiler);
+    let link: LinkPreview | null = null;
+    const url = isAdmin && !items.length ? firstLink(body) : null;
+    if (url) {
+      link = await fetch(`/api/chat/link-preview?url=${encodeURIComponent(url)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (link && !link.title && !link.image) link = null;
+    }
+    const r = await sendChat2(sb, { body, spoiler, replyTo: replyTo?.id ?? null, media: items, link });
     setBusy(false);
     if (r.error) return setErr(r.error);
     stick.current = true;
     if (r.message) setMsgs((xs) => (xs.some((x) => x.id === r.message!.id) ? xs : [...xs, r.message!]));
-    setText(''); setSpoiler(false);
+    pending.forEach((p) => p.preview && URL.revokeObjectURL(p.preview));
+    setText(''); setSpoiler(false); setReplyTo(null); setPending([]);
     fetch('/api/chat/notify', { method: 'POST' }).catch(() => {});
   }
 
+  function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter sends on computers; on phones the Enter key makes a new line
+    if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); }
+    if (e.key === 'Escape') { setReplyTo(null); if (editing) { setEditing(null); setText(''); } }
+  }
+
+  // ---------------------------------------------------------------- voice notes
+  const recorder = useRef<{ mr: MediaRecorder; chunks: Blob[]; start: number; timer: ReturnType<typeof setInterval>; cancel: boolean } | null>(null);
+
+  async function startVoice() {
+    if (rec || busy) return;
+    setErr(null);
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return setErr('This browser can’t record voice. Try Chrome, or the GLE Movies app.');
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch {
+      return setErr('Allow the microphone for glemovies.com to send voice messages.');
+    }
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t));
+    const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+    const state = { mr, chunks: [] as Blob[], start: Date.now(), timer: 0 as unknown as ReturnType<typeof setInterval>, cancel: false };
+    mr.ondataavailable = (ev) => { if (ev.data.size) state.chunks.push(ev.data); };
+    mr.onstop = async () => {
+      clearInterval(state.timer);
+      stream.getTracks().forEach((t) => t.stop());
+      recorder.current = null;
+      setRec(null);
+      const secs = (Date.now() - state.start) / 1000;
+      if (state.cancel || secs < 1) return;
+      const blob = new Blob(state.chunks, { type: (mr.mimeType || type || 'audio/webm').split(';')[0] });
+      setBusy(true);
+      try {
+        const item = await uploadVoice(blob, secs);
+        const r = await sendChat2(sb, { media: [item], replyTo: replyTo?.id ?? null });
+        if (r.error) throw new Error(r.error);
+        stick.current = true;
+        if (r.message) setMsgs((xs) => (xs.some((x) => x.id === r.message!.id) ? xs : [...xs, r.message!]));
+        setReplyTo(null);
+        fetch('/api/chat/notify', { method: 'POST' }).catch(() => {});
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : 'Could not send the voice message.');
+      } finally { setBusy(false); }
+    };
+    state.timer = setInterval(() => {
+      const secs = (Date.now() - state.start) / 1000;
+      setRec({ secs });
+      if (secs >= MAX_VOICE) mr.stop();
+    }, 250);
+    recorder.current = state;
+    mr.start(1000);
+    setRec({ secs: 0 });
+  }
+  const stopVoice = (cancel: boolean) => {
+    const r = recorder.current;
+    if (!r) return;
+    r.cancel = cancel;
+    if (r.mr.state !== 'inactive') r.mr.stop();
+  };
+  useEffect(() => () => stopVoice(true), []);
+
+  // ---------------------------------------------------------------- other actions
   async function loadOlder() {
     const first = msgs[0]?.id;
     if (!first) return;
@@ -156,18 +308,88 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
   async function clearAll() {
     if (!confirm('Clear the whole chat for everyone? This can’t be undone.')) return;
     const e = await clearChat(sb);
-    if (e) setErr(e); else setMsgs([]);
+    if (e) setErr(e); else { setMsgs([]); setPinned(null); }
   }
 
-  async function act(m: ChatMessage, what: 'report' | 'delete' | 'ban1' | 'ban7' | 'banall') {
+  async function react(m: ChatMessage, emoji: string) {
     setMenu(null);
+    if (!userId) return;
+    const cur = mine.get(m.id);
+    const next = cur === emoji ? null : emoji;
+    setMine((x) => { const n = new Map(x); if (next) n.set(m.id, next); else n.delete(m.id); return n; });
+    const counts = await reactChat(sb, m.id, next);
+    if (counts) setMsgs((xs) => xs.map((x) => (x.id === m.id ? { ...x, reactions: counts } : x)));
+  }
+
+  async function act(m: ChatMessage, what: 'reply' | 'copy' | 'edit' | 'pin' | 'unpin' | 'mydelete' | 'report' | 'delete' | 'ban1' | 'ban7' | 'banall') {
+    setMenu(null);
+    if (what === 'reply') { setReplyTo(m); setEditing(null); boxRef.current?.focus(); return; }
+    if (what === 'copy') { navigator.clipboard?.writeText(m.body).catch(() => {}); return; }
+    if (what === 'edit') { setEditing(m); setReplyTo(null); setText(m.body); boxRef.current?.focus(); return; }
+    if (what === 'pin' || what === 'unpin') {
+      const e = await pinChat(sb, m.id, what === 'pin');
+      if (e) setErr(e); else setPinned(what === 'pin' ? { ...m, pinned_at: new Date().toISOString() } : null);
+      return;
+    }
+    if (what === 'mydelete') {
+      if (!confirm('Delete this message for everyone?')) return;
+      const e = await deleteOwnChat(sb, m.id);
+      if (e) setErr(e); else setMsgs((xs) => xs.filter((x) => x.id !== m.id));
+      return;
+    }
     if (what === 'report') { await reportChat(sb, m.id); return alert('Thanks — the message was reported.'); }
-    if (what === 'delete') { const e = await deleteChatMessage(sb, m.id); if (e) setErr(e); else setMsgs((xs) => xs.filter((x) => x.id !== m.id)); return; }
+    if (what === 'delete') {
+      const e = await deleteChatMessage(sb, m.id);
+      if (e) setErr(e); else { setMsgs((xs) => xs.filter((x) => x.id !== m.id)); if (pinned?.id === m.id) setPinned(null); }
+      return;
+    }
     if (!m.user_id) return;
     const days = what === 'ban1' ? 1 : what === 'ban7' ? 7 : null;
     if (!confirm(`Stop ${m.author} from chatting ${days ? `for ${days} day${days > 1 ? 's' : ''}` : 'for good'}?`)) return;
     const e = await banFromChat(sb, m.user_id, days);
     if (e) setErr(e);
+  }
+
+  // ---------------------------------------------------------------- render
+  // plain functions (not components) so videos and voice notes don't restart when a new message arrives
+  const renderText = (s: string) => (
+    <>{linkParts(s).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noreferrer noopener">{p.text}</a> : <span key={i}>{p.text}</span>))}</>
+  );
+
+  function renderMedia(m: ChatMessage) {
+    const items = chatItems(m);
+    const visual = items.map((it, i) => ({ it, i })).filter((x) => x.it.type === 'image' || x.it.type === 'video');
+    const rest = items.map((it, i) => ({ it, i })).filter((x) => x.it.type === 'audio' || x.it.type === 'file');
+    return (
+      <>
+        {visual.length > 0 && (
+          <div className={`chat-album n${Math.min(visual.length, 4)}`}>
+            {visual.map(({ it, i }) => (it.type === 'video' ? (
+              <video
+                key={i}
+                src={chatMediaPath(m.id, i)}
+                controls
+                playsInline
+                preload="metadata"
+                style={visual.length === 1 && it.w && it.h ? { aspectRatio: `${it.w} / ${it.h}` } : undefined}
+              />
+            ) : (
+              <button key={i} type="button" className="chat-pic" onClick={() => setFull({ id: m.id, i, alt: m.body || 'Poster' })} aria-label="Open picture">
+                <img src={chatMediaPath(m.id, i)} alt={m.body || 'Poster'} loading="lazy" width={it.w ?? undefined} height={it.h ?? undefined} />
+              </button>
+            )))}
+          </div>
+        )}
+        {rest.map(({ it, i }) => (it.type === 'audio' ? (
+          <VoiceNote key={i} src={chatMediaPath(m.id, i)} secs={it.duration ?? 0} />
+        ) : (
+          <a key={i} className="chat-file" href={chatMediaPath(m.id, i)} target="_blank" rel="noreferrer">
+            <span className="chat-file-ic">📄</span>
+            <span className="chat-file-t"><b>{it.name ?? 'File'}</b><small>{sizeText(it.size)} · Download</small></span>
+          </a>
+        )))}
+      </>
+    );
   }
 
   return (
@@ -186,67 +408,84 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           {isAdmin && <button type="button" className="chat-pill danger" onClick={clearAll}>Clear chat</button>}
         </div>
       </div>
-      <div className="chat-rules">📌 Be respectful · No links or phone numbers · Use 🙈 for spoilers · Long-press or ⋯ to report</div>
+      <div className="chat-rules">📌 Be respectful · No links or phone numbers · Use 🙈 for spoilers · 🎤 Voice messages welcome</div>
+      {pinned && (
+        <div className="chat-pinned">
+          <button type="button" className="chat-pinned-main" onClick={() => jumpTo(pinned.id)}>
+            <span className="chat-pinned-label">📌 Pinned message</span>
+            <span className="chat-pinned-text">{pinned.body || (chatItems(pinned)[0]?.type === 'video' ? '🎬 Video' : chatItems(pinned)[0]?.type === 'audio' ? '🎤 Voice message' : chatItems(pinned).length ? '🖼 Photo' : '')}</span>
+          </button>
+          {isAdmin && <button type="button" className="chat-pinned-x" aria-label="Unpin" onClick={() => act(pinned, 'unpin')}>✕</button>}
+        </div>
+      )}
 
-      <div className="chat-list" ref={list} onScroll={onScroll} aria-live="polite">
+      <div className="chat-list" ref={list} onScroll={onScroll} aria-live="polite" onClick={() => menu !== null && setMenu(null)}>
         {older && <button type="button" className="chat-older" onClick={loadOlder}>Load earlier messages</button>}
         {!msgs.length && <p className="chat-empty">No messages yet. Say hello 👋</p>}
         {msgs.map((m) => {
-          const mine = m.user_id === userId;
+          const me = m.user_id === userId;
           const b = m.badge ? CHAT_BADGE[m.badge] : null;
           const hidden = m.spoiler && !shown.has(m.id);
+          const items = chatItems(m);
+          const onlyVoice = items.length === 1 && items[0].type === 'audio' && !m.body;
+          const reacts = Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0);
           return (
-            <div key={m.id} className={`chat-msg${mine ? ' me' : ''}`}>
+            <div key={m.id} id={`m${m.id}`} className={`chat-msg${me ? ' me' : ''}${flash === m.id ? ' flash' : ''}`}>
               <div className="chat-av" style={{ background: m.badge === 'admin' ? 'var(--accent)' : chatColor(m.author) }}>{m.author[0]?.toUpperCase()}</div>
               <div className="chat-col">
                 <div className="chat-name">
-                  {mine ? 'You' : m.author}
+                  {me ? 'You' : m.author}
                   {b && <span className="chat-badge" style={{ background: b.bg, color: b.fg }}>{b.label}</span>}
-                  <small>{chatTime(m.created_at)}</small>
+                  <small>{chatTime(m.created_at)}{m.edited_at ? ' · edited' : ''}</small>
                   {isAdmin && m.badge === 'admin' && <small className="chat-views" title="Different people who have seen this">👁 {views.get(m.id) ?? 0}</small>}
                 </div>
                 <div className="chat-bubble-row">
-                  {m.media_key ? (
-                    <div className="chat-media">
-                      {m.media_type === 'video' ? (
-                        <video
-                          src={chatMediaPath(m.id)}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          style={m.media_w && m.media_h ? { aspectRatio: `${m.media_w} / ${m.media_h}` } : undefined}
-                        />
-                      ) : (
-                        <button type="button" className="chat-pic" onClick={() => setFull(m)} aria-label="Open picture">
-                          <img
-                            src={chatMediaPath(m.id)}
-                            alt={m.body || 'Poster'}
-                            loading="lazy"
-                            width={m.media_w ?? undefined}
-                            height={m.media_h ?? undefined}
-                          />
-                        </button>
-                      )}
-                      {m.body && <div className="chat-caption">{m.body}</div>}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`chat-bubble${hidden ? ' spoiler' : ''}`}
-                      onClick={() => hidden && setShown((s) => new Set(s).add(m.id))}
-                      tabIndex={hidden ? 0 : -1}
-                    >
-                      {hidden ? '⚠ Spoiler · tap to show' : m.body}
-                    </button>
-                  )}
-                  {userId && (!mine || isAdmin) && (
+                  <div className={`chat-bubble${items.length && !onlyVoice ? ' has-media' : ''}${hidden ? ' spoiler' : ''}`}>
+                    {m.reply_preview && (
+                      <button type="button" className="chat-quote" onClick={() => m.reply_to && jumpTo(m.reply_to)}>
+                        <b>{m.reply_preview.author}</b>
+                        <span>{m.reply_preview.text}</span>
+                      </button>
+                    )}
+                    {hidden ? (
+                      <button type="button" className="chat-spoiler" onClick={() => setShown((s) => new Set(s).add(m.id))}>⚠ Spoiler · tap to show</button>
+                    ) : (
+                      <>
+                        {items.length > 0 && renderMedia(m)}
+                        {m.body && <div className="chat-text">{renderText(m.body)}</div>}
+                        {m.link_preview && (
+                          <a className="chat-link" href={m.link_preview.url} target="_blank" rel="noreferrer noopener">
+                            {m.link_preview.image && <img src={m.link_preview.image} alt="" loading="lazy" />}
+                            <span>
+                              <small>{m.link_preview.site}</small>
+                              {m.link_preview.title && <b>{m.link_preview.title}</b>}
+                              {m.link_preview.description && <em>{m.link_preview.description}</em>}
+                            </span>
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {userId && (
                     <span className="chat-more">
-                      <button type="button" aria-label="Message options" onClick={() => setMenu(menu === m.id ? null : m.id)}>⋯</button>
+                      <button type="button" aria-label="Message options" onClick={(e) => { e.stopPropagation(); setMenu(menu === m.id ? null : m.id); }}>⋯</button>
                       {menu === m.id && (
-                        <span className="chat-menu" role="menu">
-                          {!mine && <button type="button" onClick={() => act(m, 'report')}>Report</button>}
-                          {isAdmin && <button type="button" onClick={() => act(m, 'delete')}>Delete message</button>}
-                          {isAdmin && !mine && m.user_id && (
+                        <span className="chat-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+                          <span className="chat-react-row">
+                            {CHAT_REACTIONS.map((r) => (
+                              <button key={r} type="button" className={mine.get(m.id) === r ? 'on' : ''} onClick={() => react(m, r)} aria-label={`React ${r}`}>{r}</button>
+                            ))}
+                          </span>
+                          <button type="button" onClick={() => act(m, 'reply')}>↩ Reply</button>
+                          {m.body && <button type="button" onClick={() => act(m, 'copy')}>Copy text</button>}
+                          {isAdmin && me && <button type="button" onClick={() => act(m, 'edit')}>✏️ Edit</button>}
+                          {isAdmin && (pinned?.id === m.id
+                            ? <button type="button" onClick={() => act(m, 'unpin')}>📌 Unpin</button>
+                            : <button type="button" onClick={() => act(m, 'pin')}>📌 Pin for everyone</button>)}
+                          {me && !isAdmin && <button type="button" onClick={() => act(m, 'mydelete')}>🗑 Delete</button>}
+                          {!me && <button type="button" onClick={() => act(m, 'report')}>Report</button>}
+                          {isAdmin && <button type="button" onClick={() => act(m, 'delete')}>🗑 Delete message</button>}
+                          {isAdmin && !me && m.user_id && (
                             <>
                               <button type="button" onClick={() => act(m, 'ban1')}>Mute 1 day</button>
                               <button type="button" onClick={() => act(m, 'ban7')}>Mute 7 days</button>
@@ -258,65 +497,139 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
                     </span>
                   )}
                 </div>
+                {reacts.length > 0 && (
+                  <div className="chat-reacts">
+                    {reacts.map(([e, n]) => (
+                      <button key={e} type="button" className={mine.get(m.id) === e ? 'on' : ''} onClick={() => react(m, e)} disabled={!userId}>{e} {n}</button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {upload && (
-        <div className="chat-uploading" role="status">
-          Posting {upload.name} · {Math.round(upload.pct)}%
-          <span className="chat-up-bar"><span style={{ width: `${upload.pct}%` }} /></span>
-        </div>
-      )}
-      {editing && (
-        <PosterEditor
-          file={editing}
-          onCancel={() => setEditing(null)}
-          onDone={(f) => { setEditing(null); attach(f); }}
-        />
+      {poster && (
+        <PosterEditor file={poster} onCancel={() => setPoster(null)} onDone={(f) => { setPoster(null); attach(f); }} />
       )}
       {full && (
         <div className="chat-lightbox" onClick={() => setFull(null)} role="dialog" aria-label="Picture">
-          <img src={chatMediaPath(full.id)} alt={full.body || 'Poster'} />
+          <img src={chatMediaPath(full.id, full.i)} alt={full.alt} />
           <div className="chat-lightbox-bar" onClick={(e) => e.stopPropagation()}>
-            <a href={chatMediaPath(full.id)} target="_blank" rel="noreferrer" className="btn btn-gray btn-small">Open original</a>
+            <a href={chatMediaPath(full.id, full.i)} target="_blank" rel="noreferrer" className="btn btn-gray btn-small">Open original</a>
             <button type="button" className="btn btn-gray btn-small" onClick={() => setFull(null)}>Close</button>
           </div>
         </div>
       )}
       {err && <div className="form-msg error chat-err" role="alert" onClick={() => setErr(null)}>{err}</div>}
+
       {userId ? (
-        <form className="chat-input" onSubmit={send}>
-          {isAdmin && (
-            <>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
-                hidden
-                onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }}
-              />
-              <button type="button" className="chat-icon" onClick={() => fileRef.current?.click()} disabled={Boolean(upload)} title="Post a poster or trailer" aria-label="Post a poster or trailer">📎</button>
-            </>
+        <div className="chat-compose">
+          {(replyTo || editing) && (
+            <div className="chat-replybar">
+              <span>
+                <b>{editing ? '✏️ Editing message' : `↩ Replying to ${replyTo!.user_id === userId ? 'yourself' : replyTo!.author}`}</b>
+                <small>{(editing ?? replyTo)!.body || '🖼 Attachment'}</small>
+              </span>
+              <button type="button" aria-label="Cancel" onClick={() => { setReplyTo(null); if (editing) { setEditing(null); setText(''); } }}>✕</button>
+            </div>
           )}
-          <button type="button" className={`chat-icon${spoiler ? ' on' : ''}`} onClick={() => setSpoiler((s) => !s)} title="Mark as spoiler" aria-pressed={spoiler}>🙈</button>
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={500}
-            placeholder={spoiler ? 'Spoiler message (hidden until tapped)…' : isAdmin ? 'Message, or a caption then 📎…' : 'Message GLE Chat…'}
-            aria-label="Message"
-          />
-          <button className="chat-icon send" disabled={busy || !text.trim()} aria-label="Send">➤</button>
-        </form>
+          {pending.length > 0 && (
+            <div className="chat-tray">
+              {pending.map((p) => (
+                <div key={p.id} className={`chat-tray-item${p.failed ? ' bad' : ''}`} title={p.failed ?? p.name}>
+                  {p.preview ? <img src={p.preview} alt="" /> : <span className="chat-tray-name">{p.name}</span>}
+                  {!p.item && !p.failed && <span className="chat-tray-pct">{Math.round(p.pct)}%</span>}
+                  {p.failed && <span className="chat-tray-pct">Failed</span>}
+                  <button type="button" aria-label="Remove" onClick={() => { if (p.preview) URL.revokeObjectURL(p.preview); setPending((x) => x.filter((y) => y.id !== p.id)); }}>✕</button>
+                </div>
+              ))}
+              {pending.length < 10 && <button type="button" className="chat-tray-add" onClick={() => fileRef.current?.click()}>＋</button>}
+            </div>
+          )}
+          {rec ? (
+            <div className="chat-input recording">
+              <button type="button" className="chat-icon" onClick={() => stopVoice(true)} aria-label="Cancel recording">🗑</button>
+              <div className="chat-rec"><span className="chat-rec-dot" /> Recording {voiceClock(rec.secs)} <small>/ {voiceClock(MAX_VOICE)}</small></div>
+              <button type="button" className="chat-icon send" onClick={() => stopVoice(false)} aria-label="Send voice message">➤</button>
+            </div>
+          ) : (
+            <form className="chat-input" onSubmit={send}>
+              {isAdmin && (
+                <>
+                  <input ref={fileRef} type="file" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
+                  <button type="button" className="chat-icon" onClick={() => fileRef.current?.click()} disabled={Boolean(editing)} title="Post photos, videos or files" aria-label="Attach">📎</button>
+                </>
+              )}
+              <button type="button" className={`chat-icon${spoiler ? ' on' : ''}`} onClick={() => setSpoiler((s) => !s)} title="Mark as spoiler" aria-pressed={spoiler}>🙈</button>
+              <textarea
+                ref={boxRef}
+                rows={1}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                maxLength={maxLen}
+                placeholder={editing ? 'Edit your message…' : spoiler ? 'Spoiler message (hidden until tapped)…' : pending.length ? 'Add a caption…' : 'Message GLE Chat…'}
+                aria-label="Message"
+              />
+              {text.trim() || pending.length || editing ? (
+                <button className="chat-icon send" disabled={busy || uploading} aria-label={editing ? 'Save' : 'Send'}>{editing ? '✓' : '➤'}</button>
+              ) : (
+                <button type="button" className="chat-icon mic" onClick={startVoice} disabled={busy} title="Record a voice message" aria-label="Record a voice message">🎤</button>
+              )}
+            </form>
+          )}
+        </div>
       ) : (
         <div className="chat-signin">
           <Link href="/login?mode=signup&next=/chat" className="btn btn-accent">Create free account to chat</Link>
           <Link href="/login?next=/chat">Sign in</Link>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Voice message player: play/pause, progress and time. */
+function VoiceNote({ src, secs }: { src: string; secs: number }) {
+  const a = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [t, setT] = useState(0);
+  const [dur, setDur] = useState(secs);
+  const toggle = () => {
+    const el = a.current;
+    if (!el) return;
+    if (el.paused) {
+      document.querySelectorAll('audio').forEach((x) => { if (x !== el) x.pause(); });
+      el.play().catch(() => {});
+    } else el.pause();
+  };
+  return (
+    <div className="chat-voice">
+      <button type="button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play voice message'}>{playing ? '❚❚' : '▶'}</button>
+      <div
+        className="chat-voice-bar"
+        onClick={(e) => {
+          const el = a.current;
+          if (!el || !dur) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          el.currentTime = ((e.clientX - r.left) / r.width) * dur;
+        }}
+      >
+        <span style={{ width: `${dur ? Math.min(100, (t / dur) * 100) : 0}%` }} />
+      </div>
+      <small>{voiceClock(playing || t ? t : dur)}</small>
+      <audio
+        ref={a}
+        src={src}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setT(0); }}
+        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) setDur(d); }}
+      />
     </div>
   );
 }
