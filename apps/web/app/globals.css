@@ -1208,3 +1208,4 @@ video.popup-img { object-fit: contain; background: #000; }
 }
 .receipt-list { list-style: none; margin: 0; padding: 0; }
 .receipt-list a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.momo-exact { margin: 0; font-size: 14px; background: rgba(255,182,72,.12); color: #ffcf85; border-radius: 8px; padding: 8px 12px; }

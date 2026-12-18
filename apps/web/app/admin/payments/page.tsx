@@ -24,7 +24,12 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   if (!isAdmin) notFound();
   const { s } = await searchParams;
   const tab = TABS.some((t) => t.id === s) ? s! : 'pending';
-  const { data, error } = await sb.rpc('admin_momo_payments', { p_status: tab });
+  const [{ data, error }, { data: planRows }] = await Promise.all([
+    sb.rpc('admin_momo_payments', { p_status: tab }),
+    sb.from('plans').select('id, name, price_cents, currency').eq('active', true).gt('price_cents', 0).order('price_cents'),
+  ]);
+  const plans = ((planRows ?? []) as { id: string; name: string; price_cents: number; currency: string }[])
+    .map((p) => ({ id: p.id, label: `${p.name} – ${formatPrice(p.price_cents, p.currency)}` }));
   const rows = (data ?? []) as Row[];
 
   return (
@@ -75,7 +80,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
                   {r.reviewed_at ? ` · checked ${fmtDateTime(r.reviewed_at)}` : ''}
                   {r.reject_reason ? ` · “${r.reject_reason}”` : ''}
                 </div>
-                {r.status === 'pending' && <ReviewButtons id={r.id} txn={r.txn} amount={formatPrice(r.amount, r.currency)} />}
+                {r.status === 'pending' && <ReviewButtons id={r.id} txn={r.txn} amount={formatPrice(r.amount, r.currency)} planId={r.plan_id} plans={plans} />}
               </div>
             </article>
           ))}

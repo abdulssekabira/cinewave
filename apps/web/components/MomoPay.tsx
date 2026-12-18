@@ -156,7 +156,7 @@ export function MomoPay({ planId, planName, price, options }: Props) {
           </div>
           {err && <div className="form-msg error" role="alert">{err}</div>}
           <button className="btn btn-accent" disabled={busy} style={{ width: '100%' }}>{busy ? 'Sending…' : 'Activate my plan'}</button>
-          <p className="momo-note">Your plan starts as soon as you tap Activate.</p>
+          <p className="momo-exact">Make sure you paid exactly <b>{price}</b> for <b>{planName}</b>.</p>
         </div>
       </form>
     </div>
