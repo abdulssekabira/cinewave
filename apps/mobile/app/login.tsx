@@ -1,3 +1,4 @@
+import { ConfirmEmailNote } from '@/components/ConfirmEmailNote';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -88,6 +89,7 @@ export default function Login() {
             </Text>
           </View>
         )}
+        {mode === 'signup' && <ConfirmEmailNote />}
         {msg && (
           <Text style={[styles.msg, { color: msg.kind === 'error' ? colors.danger : colors.ok }]} accessibilityLiveRegion="polite">
             {msg.text}

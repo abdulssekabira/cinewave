@@ -1265,3 +1265,23 @@ video.popup-img { object-fit: contain; background: #000; }
 .popup-back .popup > .popup-img { flex: 0 1 auto; min-height: 0; max-height: 45dvh; }
 .popup-back .popup > .popup-body { flex: none; }
 .popup-chat-text { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- sign-up: "check your email" note with a mini copy of the email ---- */
+.mailnote { max-width: 400px; margin: 0 auto 16px; background: #15151b; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.mailnote > b { font-size: 16px; }
+.mailnote > p { margin: 6px 0 12px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.mailnote > p strong { color: var(--text); }
+.mailnote-mail { background: #f1f4f9; border-radius: 12px; padding: 10px; color: #1f1f1f; font-family: Arial, Helvetica, sans-serif; }
+.mailnote-subject { font-size: 15px; margin: 0 2px 6px; }
+.mailnote-from { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin: 0 2px 8px; }
+.mailnote-from small { color: #666; }
+.mailnote-dot { width: 18px; height: 18px; border-radius: 50%; background: #c9cdd4; display: inline-block; }
+.mailnote-card { background: #0b0b0d; border-radius: 6px; padding: 10px; }
+.mailnote-logo { font-family: var(--font-display); color: #fff; font-size: 20px; letter-spacing: .3px; margin: 0 0 8px 2px; }
+.mailnote-logo span { color: #d63238; }
+.mailnote-inner { background: #17171c; border-radius: 10px; padding: 10px 12px 12px; }
+.mailnote-h { color: #fff; font-weight: 700; font-size: 14px; }
+.mailnote-t { color: #aaa; font-size: 12px; margin: 4px 0 10px; line-height: 1.4; }
+.mailnote-btnwrap { display: flex; align-items: center; gap: 10px; }
+.mailnote-btn { background: #d63238; color: #fff; font-weight: 700; font-size: 12.5px; padding: 7px 12px; border-radius: 6px; outline: 3px solid #f5c518; outline-offset: 3px; }
+.mailnote-tap { color: #f5c518; font-weight: 800; font-size: 13px; }
