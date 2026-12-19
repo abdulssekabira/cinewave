@@ -89,7 +89,6 @@ export default function Login() {
             </Text>
           </View>
         )}
-        {mode === 'signup' && <ConfirmEmailNote />}
         {msg && (
           <Text style={[styles.msg, { color: msg.kind === 'error' ? colors.danger : colors.ok }]} accessibilityLiveRegion="polite">
             {msg.text}
@@ -163,6 +162,7 @@ export default function Login() {
           disabled={busy}
           style={{ marginTop: 8 }}
         />
+        {mode === 'signup' && <View style={{ marginTop: 18 }}><ConfirmEmailNote /></View>}
         <Pressable onPress={() => setMode(mode === 'signin' ? 'signup' : 'signin')} style={{ marginTop: 20 }}>
           <Text style={styles.switch}>
             {mode === 'signin' ? 'New here? ' : 'Have an account? '}

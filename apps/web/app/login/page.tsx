@@ -30,8 +30,8 @@ export default async function LoginPage({ searchParams }: Props) {
             If you just confirmed your email, you&apos;re all set: sign in below. If you were resetting your password, request a new link.
           </div>
         )}
-        {mode === 'signup' && <ConfirmEmailNote />}
         <AuthForm mode={mode} next={next} refCode={refCode} />
+        {mode === 'signup' && <div style={{ marginTop: 18 }}><ConfirmEmailNote /></div>}
         <HelpLine title={mode === 'signup' ? 'Having trouble signing up?' : 'Having trouble signing in?'} topic={mode === 'signup' ? 'signing up' : 'signing in'} />
       </div>
     </div>
