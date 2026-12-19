@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { colors, F } from '@/lib/theme';
 
 /** Before signing up: tells people a confirmation email is coming, with a small copy of how it looks. */
@@ -8,7 +8,8 @@ export function ConfirmEmailNote() {
       <Text style={s.title}>📧 After signing up, check your email</Text>
       <Text style={s.text}>
         We’ll send you an email from <Text style={s.b}>GLE Movies</Text>. Open it and tap <Text style={s.b}>Confirm my email</Text>, then sign in.
-        Can’t find it? Look in <Text style={s.b}>Spam</Text> or <Text style={s.b}>Promotions</Text>.
+        Can’t find it? Contact GLE Movies on the help line{' '}
+        <Text style={[s.b, { textDecorationLine: 'underline' }]} onPress={() => Linking.openURL('tel:+256752084812').catch(() => {})}>+256 752 084 812</Text>.
       </Text>
       <View style={s.mail} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Text style={s.subject}>Confirm your GLE Movies account</Text>

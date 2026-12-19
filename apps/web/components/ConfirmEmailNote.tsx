@@ -5,7 +5,7 @@ export function ConfirmEmailNote() {
       <b>📧 After signing up, check your email</b>
       <p>
         We’ll send you an email from <strong>GLE Movies</strong>. Open it and tap <strong>Confirm my email</strong>, then sign in.
-        Can’t find it? Look in <strong>Spam</strong> or <strong>Promotions</strong>.
+        Can’t find it? Contact GLE Movies on the help line <a href="tel:+256752084812"><strong>+256 752 084 812</strong></a>.
       </p>
       <div className="mailnote-mail" aria-hidden="true">
         <div className="mailnote-subject">Confirm your GLE Movies account</div>

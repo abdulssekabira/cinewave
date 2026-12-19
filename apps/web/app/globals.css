@@ -1285,3 +1285,4 @@ video.popup-img { object-fit: contain; background: #000; }
 .mailnote-btnwrap { display: flex; align-items: center; gap: 10px; }
 .mailnote-btn { background: #d63238; color: #fff; font-weight: 700; font-size: 12.5px; padding: 7px 12px; border-radius: 6px; outline: 3px solid #f5c518; outline-offset: 3px; }
 .mailnote-tap { color: #f5c518; font-weight: 800; font-size: 13px; }
+.mailnote a { color: inherit; text-decoration: underline; white-space: nowrap; }
