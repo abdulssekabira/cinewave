@@ -3,7 +3,6 @@ import { cookies } from 'next/headers';
 import { getSignupPromo } from '@cinewave/shared';
 import { AuthForm } from '@/components/AuthForm';
 import { ConfirmEmailNote } from '@/components/ConfirmEmailNote';
-import { HelpLine } from '@/components/HelpLine';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -32,7 +31,6 @@ export default async function LoginPage({ searchParams }: Props) {
         )}
         <AuthForm mode={mode} next={next} refCode={refCode} />
         {mode === 'signup' && <div style={{ marginTop: 18 }}><ConfirmEmailNote /></div>}
-        <HelpLine title={mode === 'signup' ? 'Having trouble signing up?' : 'Having trouble signing in?'} topic={mode === 'signup' ? 'signing up' : 'signing in'} />
       </div>
     </div>
   );
