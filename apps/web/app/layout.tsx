@@ -8,6 +8,7 @@ import { COMPANY } from '@/lib/site';
 import '@fontsource/bebas-neue/400.css';
 import '@fontsource-variable/inter';
 import './globals.css';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.glemovies.com'),
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/contact">Contact &amp; help</Link>
           <HelpLine compact title="Help:" />
         </footer>
+        <Analytics />
       </body>
     </html>
   );
