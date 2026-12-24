@@ -23,6 +23,19 @@ function clock(s: number) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
 
+const SPEEDS = [1, 1.25, 1.5, 2, 3, 0.75];
+
+/** Circular arrow with "10" (back or forward). */
+function SkipIcon({ back = false }: { back?: boolean }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={back ? undefined : { transform: 'scaleX(-1)' }}>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M6.7 2.8v4h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="12" y="15.4" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="currentColor" style={back ? undefined : { transform: 'scaleX(-1)', transformOrigin: '12px 12px' }}>10</text>
+    </svg>
+  );
+}
+
 export type PlayerEpisode = {
   id: string;
   label: string; // "Part 3"
@@ -244,6 +257,20 @@ export function VideoPlayer({
     const base = pendingSeek.current && Date.now() - pendingSeek.current.at < 8000 ? pendingSeek.current.t : v.currentTime;
     jumpTo(base + sec);
   };
+
+  // Playing speed (like YouTube): tap to go 1x → 1.25x → 1.5x → 2x → 3x → 0.75x → 1x.
+  const [rate, setRate] = useState(1);
+  const nextRate = () => {
+    const r = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length];
+    setRate(r);
+    flash(r === 1 ? 'Normal speed' : `Speed ${r}x`);
+  };
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    v.defaultPlaybackRate = rate;
+    v.playbackRate = rate;
+  }, [rate, src]);
 
   const fullscreen = () => {
     const el = wrap.current;
@@ -621,6 +648,8 @@ export function VideoPlayer({
           <button className="ctrl ctrl-ring" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
           </button>
+          <button className="ctrl ctrl-skip" onClick={() => skip(-10)} aria-label="Back 10 seconds" title="Back 10 seconds"><SkipIcon back /></button>
+          <button className="ctrl ctrl-skip" onClick={() => skip(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds"><SkipIcon /></button>
           <div
             ref={seekRef}
             className="seek"
@@ -663,6 +692,9 @@ export function VideoPlayer({
             }}
           >
             {muted ? <MuteIcon size={24} /> : <VolumeIcon size={24} />}
+          </button>
+          <button className="ctrl ctrl-aspect ctrl-speed" aria-label={`Speed ${rate}x. Tap to change`} title="Playing speed" onClick={nextRate}>
+            <span>{rate}x</span>
           </button>
           <button className="ctrl ctrl-aspect" aria-label={`Picture shape: ${ASPECTS[aspect]}. Tap to change`} title="Picture shape" onClick={nextAspect}>
             <span>{ASPECT_SHORT[aspect]}</span>

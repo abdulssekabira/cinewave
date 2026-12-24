@@ -341,6 +341,17 @@ export function GlePlayer({
   const controlsOn = visible && !locked && !hideControls;
   const boxW = width;
   const boxH = landscape ? height : Math.round((width * 9) / 16);
+  // Playing speed: 1x → 1.25x → 1.5x → 2x → 3x → 0.75x → 1x.
+  const [rate, setRate] = useState(1);
+  const nextRate = () => {
+    const r = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length];
+    setRate(r);
+    try { player.playbackRate = r; } catch { /* not ready yet */ }
+    showHud({ icon: 'speedometer-outline', label: r === 1 ? 'Normal speed' : `${r}x` });
+    poke();
+  };
+  useEffect(() => { try { player.playbackRate = rate; } catch { /* ignore */ } }, [player, rate]);
+
   const nextAspect = () => {
     const a = (aspect + 1) % ASPECTS.length;
     setAspect(a);
@@ -432,6 +443,9 @@ export function GlePlayer({
             {landscape && playing && (
               <Text style={[s.brand, { fontSize: 17, marginRight: 6 }]} accessible={false}><Text style={{ color: BRAND_RED }}>GLE</Text> MOVIES</Text>
             )}
+            <Pressable onPress={nextRate} accessibilityLabel={`Speed ${rate}x. Tap to change`} hitSlop={10} style={s.iconBtn}>
+              <Text style={[s.aspectText, { minWidth: 34, textAlign: 'center' }]}>{rate}x</Text>
+            </Pressable>
             <Pressable onPress={nextAspect} accessibilityLabel={`Picture shape: ${ASPECTS[aspect]}. Tap to change`} hitSlop={10} style={s.iconBtn}>
               <Text style={s.aspectText}>{ASPECT_SHORT[aspect]}</Text>
             </Pressable>
@@ -513,6 +527,7 @@ export function GlePlayer({
 
 const ASPECTS = ['Fit', 'Fill screen', 'Stretch', '16:9', '4:3'];
 const ASPECT_SHORT = ['FIT', 'FILL', 'STR', '16:9', '4:3'];
+const SPEEDS = [1, 1.25, 1.5, 2, 3, 0.75];
 function boxFor(ratio: number, w: number, h: number) {
   return w / h > ratio ? { width: Math.round(h * ratio), height: h } : { width: w, height: Math.round(w / ratio) };
 }

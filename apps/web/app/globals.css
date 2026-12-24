@@ -1307,3 +1307,6 @@ video.popup-img { object-fit: contain; background: #000; }
   .parts-list .part-thumb { width: 100%; }
   .parts-list .part.current { outline: 2px solid var(--accent); }
 }
+.ctrl-skip { padding: 4px; }
+.ctrl-speed span { min-width: 34px; text-align: center; }
+@media (max-width: 420px) { .ctrl-skip { display: none; } }
