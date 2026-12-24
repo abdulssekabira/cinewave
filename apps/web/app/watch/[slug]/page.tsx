@@ -69,7 +69,7 @@ export default async function WatchPage({ params, searchParams }: Props) {
       {(() => {
         const player = (
           <VideoPlayer
-            key={p.episode?.id ?? title.id}
+            key={title.id} /* same player for every part, so full screen stays on when the next part starts */
             title={title}
             src={p.src}
             startAt={p.startAt}
@@ -95,8 +95,27 @@ export default async function WatchPage({ params, searchParams }: Props) {
           </div>
         </div>
 
-        {episodes.length > 1 && (
+        {episodes.length > 1 && (() => {
+          const idx = episodes.findIndex((e) => e.id === p.episode?.id);
+          const nextEp = idx >= 0 ? episodes[idx + 1] : episodes[0];
+          const nextArt = nextEp ? nextEp.still_url ?? title.backdrop_url ?? title.poster_url : null;
+          return (
           <section className="parts" aria-labelledby="w-parts">
+            {nextEp && (
+              <Link href={`/watch/${title.slug}?part=${nextEp.id}`} className="upnext-card">
+                <div className="upnext-thumb">
+                  {nextArt ? <img src={nextArt} alt="" loading="lazy" /> : <div className="part-thumb-fill" />}
+                  <span className="part-play" aria-hidden="true"><PlayIcon size={20} /></span>
+                </div>
+                <div className="upnext-text">
+                  <span className="upnext-eyebrow">{idx >= 0 ? 'Up next' : 'Start watching'}</span>
+                  <b>{partLabel(nextEp, multiSeason)}{nextEp.name ? ` · ${nextEp.name}` : ''}</b>
+                  {nextEp.synopsis && <p>{nextEp.synopsis}</p>}
+                  <span className="upnext-meta">{nextEp.runtime_minutes ? formatRuntime(nextEp.runtime_minutes) : ''}{idx >= 0 ? ' · starts by itself when this one ends' : ''}</span>
+                  <span className="btn btn-play btn-small upnext-btn"><PlayIcon size={16} /> Play {partLabel(nextEp, multiSeason)}</span>
+                </div>
+              </Link>
+            )}
             <h2 className="section-h" id="w-parts">Episodes <span className="parts-count">{episodes.length}</span></h2>
             <ol className="parts-list">
               {episodes.map((e) => {
@@ -117,10 +136,12 @@ export default async function WatchPage({ params, searchParams }: Props) {
                         <div className="part-label">
                           {partLabel(e, multiSeason)}
                           {now && <span className="part-now">Playing</span>}
+                          {!now && nextEp?.id === e.id && idx >= 0 && <span className="part-next">Up next</span>}
                           {!now && pr?.completed && <span className="part-done">Watched</span>}
                         </div>
                         {e.name && <div className="part-name">{e.name}</div>}
                         <div className="part-meta">{e.runtime_minutes ? formatRuntime(e.runtime_minutes) : ''}</div>
+                        {e.synopsis && <p className="part-syn">{e.synopsis}</p>}
                       </div>
                     </Link>
                   </li>
@@ -128,7 +149,8 @@ export default async function WatchPage({ params, searchParams }: Props) {
               })}
             </ol>
           </section>
-        )}
+          );
+        })()}
         <TimedCommentList signedIn={Boolean(user)} loginHref={`/login?next=/watch/${title.slug}`} />
         <div style={{ marginTop: 28 }}>
           <Reviews titleId={title.id} slug={title.slug} signedIn={Boolean(user)} compact />

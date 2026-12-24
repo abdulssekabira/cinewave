@@ -120,10 +120,37 @@ export function VideoPlayer({
   // Next part countdown.
   useEffect(() => {
     if (upNext === null || !episode?.next) return;
-    if (upNext <= 0) { router.push(episode.next.href); return; }
+    if (upNext <= 0) { goNext(); return; }
     const t = window.setTimeout(() => setUpNext((n) => (n === null ? null : n - 1)), 1000);
     return () => window.clearTimeout(t);
   }, [upNext, episode, router]);
+
+  // Next part: the player stays on screen (and in full screen) and simply switches
+  // to the next video, which then starts by itself.
+  const autoNext = useRef(false);
+  const goNext = () => {
+    if (!episode?.next) return;
+    save(true);
+    autoNext.current = true;
+    setUpNext(null);
+    router.push(episode.next.href, { scroll: false });
+  };
+  const firstKey = useRef(posKey);
+  useEffect(() => {
+    if (firstKey.current === posKey) return;
+    firstKey.current = posKey;
+    // a new part: start clean
+    setUpNext(null);
+    setResumeAt(null);
+    setTime(0);
+    setDuration(0);
+    setBuffering(false);
+    lastSaved.current = 0;
+    lastLocal.current = 0;
+    target.current = null;
+    refreshes.current = 0;
+    pendingSeek.current = null;
+  }, [posKey]);
 
   // Pick the most recent saved spot: this account's (any device) or this phone's own copy.
   useEffect(() => {
@@ -335,6 +362,22 @@ export function VideoPlayer({
       hlsRef.current = h;
     }).catch(() => { if (!cancelled) v.src = src; });
     return () => { cancelled = true; hls?.destroy(); hlsRef.current = null; };
+  }, [src]);
+
+  // Started by "Up next": play straight away (from the saved spot if there is one).
+  useEffect(() => {
+    if (!autoNext.current || !src) return;
+    const v = video.current;
+    if (!v) return;
+    autoNext.current = false;
+    const t = window.setTimeout(() => {
+      const local = readLocal(posKey);
+      const pos = Math.max(startAt || 0, local && !(local.dur && local.pos / local.dur > 0.92) ? local.pos : 0);
+      if (pos > 30) startFrom(pos);
+      else Promise.resolve(ready.current).then(() => v.play()).catch(() => {});
+    }, 0);
+    return () => window.clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   // Reconnect from the same spot. `fresh` also asks the server for a new link.
@@ -649,7 +692,7 @@ export function VideoPlayer({
         <div className="player-resume" role="dialog" aria-label="Next part">
           <p>Up next: <b>{episode.next.label}</b>{episode.next.name ? ` · ${episode.next.name}` : ''}</p>
           <div className="player-resume-actions">
-            <button className="btn btn-play" onClick={() => router.push(episode.next!.href)} autoFocus>
+            <button className="btn btn-play" onClick={goNext} autoFocus>
               <PlayIcon size={18} /> Play now ({upNext})
             </button>
             <button className="btn btn-gray" onClick={() => setUpNext(null)}>Cancel</button>
