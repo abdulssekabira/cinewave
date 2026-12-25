@@ -160,7 +160,11 @@ export async function searchTitles(sb: SupabaseClient, p: SearchParams): Promise
   if (p.year) q = q.eq('release_year', p.year);
   if (p.access === 'free') q = q.eq('required_plan', 'free');
   if (p.access === 'premium') q = q.neq('required_plan', 'free');
-  if (p.sort === 'newest') q = q.order('release_year', { ascending: false, nullsFirst: false });
+  // New & Popular: newest release year first; inside a year, what people watched most this week
+  // (updated hourly), then the latest uploads — so the list keeps moving.
+  if (p.sort === 'newest') q = q.order('release_year', { ascending: false, nullsFirst: false })
+    .order('popularity', { ascending: false, nullsFirst: false })
+    .order('published_at', { ascending: false, nullsFirst: false });
   else if (p.sort === 'az') q = q.order('title');
   else if (p.sort === 'popular') q = q.order('popularity', { ascending: false });
   else q = q.order('published_at', { ascending: false, nullsFirst: false }).order('title');
