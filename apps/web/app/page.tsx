@@ -1,6 +1,7 @@
 import { getContinueWatching, getFilterCounts, getGenres, getHeroTitles, getHomeRows, getSignupPromo, getVjs, progressPercent } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { HeroCarousel } from '@/components/HeroCarousel';
+import { HolidayBanner } from '@/components/HolidayGreeting';
 import { LandscapeCard, PosterCard } from '@/components/Poster';
 import { Row } from '@/components/Row';
 import { Browse } from '@/components/Browse';
@@ -42,6 +43,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <HolidayBanner />
       <HeroCarousel titles={hero} />
       <div className="rows" style={{ marginTop: -24 }}>
         {continueWatching.length > 0 && (

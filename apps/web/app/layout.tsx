@@ -9,6 +9,7 @@ import '@fontsource/bebas-neue/400.css';
 import '@fontsource-variable/inter';
 import './globals.css';
 import { Analytics } from '@vercel/analytics/next';
+import { HolidayPopup } from '@/components/HolidayGreeting';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.glemovies.com'),
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <main>{children}</main>
         <NewEpisodePopup />
+        <HolidayPopup />
         <ChatPostPopup />
         <footer className="site-footer">
           <span>© {new Date().getFullYear()} GLE Movies · by {COMPANY}</span>
