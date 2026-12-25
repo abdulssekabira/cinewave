@@ -43,9 +43,9 @@ export default async function HomePage() {
 
   return (
     <>
-      <HolidayBanner />
       <HeroCarousel titles={hero} />
       <div className="rows" style={{ marginTop: -24 }}>
+        <HolidayBanner />
         {continueWatching.length > 0 && (
           <Row eyebrow="Continue" label="Continue Watching" wide>
             {continueWatching.map((c) => (

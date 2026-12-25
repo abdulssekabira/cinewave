@@ -1312,7 +1312,7 @@ video.popup-img { object-fit: contain; background: #000; }
 @media (max-width: 420px) { .ctrl-skip { display: none; } }
 
 /* ---- public holiday greetings ---- */
-.holiday-banner { display: flex; gap: 14px; align-items: center; margin: 12px var(--gutter) 12px; padding: 14px 18px; border-radius: var(--radius-lg); background: linear-gradient(100deg, #5c0a14, #2a0a10 70%); border: 1px solid #b88a2e; }
+.holiday-banner { position: relative; z-index: 2; display: flex; gap: 14px; align-items: center; margin: 0 var(--gutter) 22px; padding: 14px 18px; border-radius: var(--radius-lg); background: linear-gradient(100deg, #5c0a14, #2a0a10 70%); border: 1px solid #b88a2e; }
 .holiday-banner b { color: #f3d27a; font-size: 18px; }
 .holiday-banner p { margin: 3px 0 0; color: #f1e9e9; font-size: 14px; line-height: 1.5; }
 .holiday-emoji { font-size: 34px; flex: none; }
@@ -1331,3 +1331,4 @@ video.popup-img { object-fit: contain; background: #000; }
 .holiday-card.pic .holiday-msg { color: #e6e6ea; font-size: 15px; max-width: 320px; margin-left: auto; margin-right: auto; }
 .holiday-card.pic .holiday-sign { color: #b9b9c2; }
 .holiday-card.pic .btn { margin-top: auto; }
+@media (max-width: 600px) { .holiday-banner { padding: 12px 14px; gap: 10px; } .holiday-banner b { font-size: 16px; } .holiday-banner p { font-size: 13px; } .holiday-emoji { font-size: 28px; } }
