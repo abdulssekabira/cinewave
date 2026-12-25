@@ -15,6 +15,7 @@ import {
 import { Browse } from '@/components/Browse';
 import { NotifyBell } from '@/components/NotifyBell';
 import { HeroCarousel } from '@/components/HeroCarousel';
+import { HolidayBanner } from '@/components/HolidayGreeting';
 import { LandscapeCard } from '@/components/Poster';
 import { Empty, ErrorState, Loading, Row, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -64,6 +65,7 @@ export default function Home() {
             <Ionicons name="search" size={24} color={colors.text} />
           </Pressable>
         </View>
+        <HolidayBanner />
 
         {hero.length > 0 && <HeroCarousel titles={hero} />}
 

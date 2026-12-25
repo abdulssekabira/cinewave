@@ -5,6 +5,7 @@ import type { IconName } from '@/components/ui';
 import { badgeText } from '@cinewave/shared';
 import { useChatUnread } from '@/lib/chatUnread';
 import { ChatPostPopup } from '@/components/ChatPostPopup';
+import { HolidayPopup } from '@/components/HolidayGreeting';
 import { colors, F } from '@/lib/theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
@@ -21,6 +22,7 @@ export default function TabLayout() {
   return (
     <>
     <ChatPostPopup />
+    <HolidayPopup />
     <Tabs
       screenOptions={{
         headerShown: false,
