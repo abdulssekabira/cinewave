@@ -1,6 +1,11 @@
-import { PLAN_LABEL, type PlanId } from '@cinewave/shared';
+import { getSignupPromo, PLAN_LABEL, type PlanId } from '@cinewave/shared';
 import { fmtDate, requireAdmin } from '@/lib/admin';
+import { ReminderForm } from '@/components/admin/ReminderForm';
+import { REMINDER_SUBJECT, reminderHtml } from '@/lib/reminder-email';
 import { endComplimentary, grantComplimentary, setUploader } from './actions';
+
+// Reminders go out one by one.
+export const maxDuration = 60;
 
 type UserRow = {
   id: string;
@@ -31,6 +36,7 @@ export default async function Users({ searchParams }: Props) {
   }
   const { q, sort } = await searchParams;
   const { data, error } = await sb.rpc('admin_list_users', { search: q?.trim() || null });
+  const [{ data: waiting }, promo] = await Promise.all([sb.rpc('admin_reminder_list'), getSignupPromo(sb).catch(() => null)]);
   const users = (data ?? []) as UserRow[];
   if (sort === 'devices') users.sort((a, b) => b.devices - a.devices);
   const totalDevices = users.reduce((n, u) => n + u.devices, 0);
@@ -40,6 +46,10 @@ export default async function Users({ searchParams }: Props) {
   return (
     <>
       <div className="a-head"><h1>Users</h1></div>
+      <ReminderForm
+        count={waiting?.length ?? 0} subject={REMINDER_SUBJECT} html={reminderHtml('Sarah', promo)}
+        ready={Boolean(process.env.RESEND_API_KEY)}
+      />
       <form className="a-filters" action="/admin/users">
         <input name="q" className="input" placeholder="Search by name or email…" defaultValue={q ?? ''} aria-label="Search users" />
         <select name="sort" className="select a-sm" defaultValue={sort ?? ''} aria-label="Sort">
