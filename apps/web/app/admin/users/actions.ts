@@ -85,3 +85,22 @@ export async function sendReminders(): Promise<ReminderState> {
   if (failed) return { error: `${sent} sent, ${failed} failed. Those who failed stay on the list, so you can try again.` };
   return { message: `Done: ${sent} ${sent === 1 ? 'reminder' : 'reminders'} sent.` };
 }
+
+/** Sends the reminder to one person, from the button on their row. Once per person, like the button for everyone. */
+export async function sendReminderTo(userId: string): Promise<ReminderState> {
+  const { sb, isAdmin } = await requireAdmin();
+  if (!isAdmin) return { error: 'Only administrators can do this.' };
+  const { data, error } = await sb.rpc('admin_unconfirmed');
+  if (error) return { error: error.message };
+  const u = ((data ?? []) as { id: string; email: string; display_name: string | null }[]).find((x) => x.id === userId);
+  if (!u) return { message: 'Already confirmed' };
+  const { data: mine } = await sb.rpc('admin_reminder_claim', { p_id: u.id });
+  if (!mine) return { error: 'Already reminded, or being sent right now.' };
+  const promo = await getSignupPromo(sb).catch(() => null);
+  const ok = await sendEmail(u.email, REMINDER_SUBJECT, reminderHtml(u.display_name, promo), {
+    from: REMINDER_FROM, idempotencyKey: `confirm-reminder-${u.id}`,
+  });
+  await sb.rpc('admin_reminder_done', { p_id: u.id, ok });
+  revalidatePath('/admin/users');
+  return ok ? { message: 'Reminder sent' } : { error: 'Could not be sent. Try again.' };
+}

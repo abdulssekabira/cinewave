@@ -1,6 +1,7 @@
 import { getSignupPromo, PLAN_LABEL, type PlanId } from '@cinewave/shared';
 import { fmtDate, requireAdmin } from '@/lib/admin';
 import { ReminderForm } from '@/components/admin/ReminderForm';
+import { RemindOne } from '@/components/admin/RemindOne';
 import { REMINDER_SUBJECT, reminderHtml } from '@/lib/reminder-email';
 import { endComplimentary, grantComplimentary, setUploader } from './actions';
 
@@ -36,9 +37,14 @@ export default async function Users({ searchParams }: Props) {
   }
   const { q, sort } = await searchParams;
   const { data, error } = await sb.rpc('admin_list_users', { search: q?.trim() || null });
-  const [{ data: waiting }, promo] = await Promise.all([sb.rpc('admin_reminder_list'), getSignupPromo(sb).catch(() => null)]);
+  const [{ data: waiting }, { data: notConfirmed }, promo] = await Promise.all([
+    sb.rpc('admin_reminder_list'), sb.rpc('admin_unconfirmed'), getSignupPromo(sb).catch(() => null),
+  ]);
+  const emailReady = Boolean(process.env.RESEND_API_KEY);
+  const unconfirmed = new Map(((notConfirmed ?? []) as { id: string; reminded_at: string | null }[]).map((r) => [r.id, r.reminded_at]));
   const users = (data ?? []) as UserRow[];
   if (sort === 'devices') users.sort((a, b) => b.devices - a.devices);
+  if (sort === 'unconfirmed') users.sort((a, b) => Number(unconfirmed.has(b.id)) - Number(unconfirmed.has(a.id)));
   const totalDevices = users.reduce((n, u) => n + u.devices, 0);
   const signedIn = users.filter((u) => u.devices > 0).length;
   const atLimit = users.filter((u) => u.device_limit != null && u.devices >= u.device_limit && u.devices > 0).length;
@@ -48,13 +54,14 @@ export default async function Users({ searchParams }: Props) {
       <div className="a-head"><h1>Users</h1></div>
       <ReminderForm
         count={waiting?.length ?? 0} subject={REMINDER_SUBJECT} html={reminderHtml('Sarah', promo)}
-        ready={Boolean(process.env.RESEND_API_KEY)}
+        ready={emailReady}
       />
       <form className="a-filters" action="/admin/users">
         <input name="q" className="input" placeholder="Search by name or email…" defaultValue={q ?? ''} aria-label="Search users" />
         <select name="sort" className="select a-sm" defaultValue={sort ?? ''} aria-label="Sort">
           <option value="">Newest first</option>
           <option value="devices">Most devices first</option>
+          <option value="unconfirmed">Email not confirmed first</option>
         </select>
         <button className="btn btn-gray btn-small">Show</button>
       </form>
@@ -78,6 +85,14 @@ export default async function Users({ searchParams }: Props) {
                   <td>
                     <b>{u.display_name ?? '—'}</b>
                     <small>{u.email}</small>
+                    {unconfirmed.has(u.id) && (
+                      <>
+                        <small><span className="a-badge warn">Email not confirmed</span></small>
+                        {unconfirmed.get(u.id)
+                          ? <small className="a-muted">Reminded {fmtDate(unconfirmed.get(u.id))}</small>
+                          : <RemindOne id={u.id} ready={emailReady} />}
+                      </>
+                    )}
                     {u.roles.length > 0 && (
                       <small><span className="a-badge ok">{u.roles.map((r) => (r === 'editor' ? 'uploader' : r)).join(', ')}</span></small>
                     )}
