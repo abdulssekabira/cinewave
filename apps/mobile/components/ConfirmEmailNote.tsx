@@ -7,7 +7,7 @@ export function ConfirmEmailNote() {
     <View style={s.box} accessibilityRole="summary">
       <Text style={s.title}>📧 After signing up, check your email</Text>
       <Text style={s.text}>
-        We’ll send you an email from <Text style={s.b}>GLE Movies</Text>. Open it and tap <Text style={s.b}>Confirm my email</Text>, then sign in.
+        We’ll send you an email from <Text style={s.b}>GLE Movies</Text>. Type the <Text style={s.b}>code</Text> from it on the next screen and you’re in.
         Can’t find it? Contact GLE Movies on the help line{' '}
         <Text style={[s.b, { textDecorationLine: 'underline' }]} onPress={() => Linking.openURL('tel:+256752084812').catch(() => {})}>+256 752 084 812</Text>.
       </Text>
@@ -21,10 +21,10 @@ export function ConfirmEmailNote() {
           <Text style={s.logo}><Text style={{ color: '#d63238' }}>GLE</Text> MOVIES</Text>
           <View style={s.inner}>
             <Text style={s.h}>Welcome to GLE Movies 🎬</Text>
-            <Text style={s.t}>Thanks for signing up. Confirm your email address to start watching films…</Text>
+            <Text style={s.t}>Thanks for signing up. Your code is:</Text>
             <View style={s.btnRow}>
-              <View style={s.ring}><View style={s.btn}><Text style={s.btnText}>Confirm my email</Text></View></View>
-              <Text style={s.tap}>👈 Tap this</Text>
+              <View style={s.ring}><View style={s.btn}><Text style={s.btnText}>123456</Text></View></View>
+              <Text style={s.tap}>👈 Type this</Text>
             </View>
           </View>
         </View>
@@ -50,7 +50,7 @@ const s = StyleSheet.create({
   t: { color: '#aaa', fontFamily: F.regular, fontSize: 12, lineHeight: 16, marginTop: 4, marginBottom: 10 },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   ring: { borderWidth: 3, borderColor: '#f5c518', borderRadius: 9, padding: 3 },
-  btn: { backgroundColor: '#d63238', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 7 },
-  btnText: { color: '#fff', fontFamily: F.bold, fontSize: 12.5 },
+  btn: { backgroundColor: '#26262b', borderRadius: 6, paddingHorizontal: 12, paddingVertical: 7 },
+  btnText: { color: '#fff', fontFamily: F.bold, fontSize: 18, letterSpacing: 3 },
   tap: { color: '#f5c518', fontFamily: F.bold, fontSize: 13 },
 });

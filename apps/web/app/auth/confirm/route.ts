@@ -1,5 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { clearPendingSignup } from '@/lib/pending-signup';
 import { createClient } from '@/lib/supabase/server';
 
 /** Handles email confirmation and password-reset links from Supabase. */
@@ -19,5 +20,6 @@ export async function GET(request: NextRequest) {
     ok = !(await sb.auth.exchangeCodeForSession(code)).error;
   }
 
+  if (ok) await clearPendingSignup();
   return NextResponse.redirect(ok ? `${origin}${next}` : `${origin}/login?error=link`);
 }

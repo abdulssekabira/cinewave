@@ -39,14 +39,20 @@ export async function getPlayInfo(slug: string, part?: string | null): Promise<P
   return res.json();
 }
 
+/** `verifyEmail` means the password was right but the email isn't confirmed yet; a new code was sent. */
+export type SignInResult = { error: string | null; verifyEmail?: string };
+
 /** Signs in with a username or an email. */
-export async function signInWithIdentifier(identifier: string, password: string): Promise<string | null> {
+export async function signInWithIdentifier(identifier: string, password: string): Promise<SignInResult> {
   const id = identifier.trim();
   if (id.includes('@')) {
     const { error } = await supabase.auth.signInWithPassword({ email: id, password });
-    if (!error) return null;
-    if (/confirm/i.test(error.message)) return 'Please confirm your email first. Check your inbox for the GLE Movies email.';
-    return 'Incorrect username/email or password.';
+    if (!error) return { error: null };
+    if (/confirm/i.test(error.message)) {
+      await supabase.auth.resend({ type: 'signup', email: id });
+      return { error: null, verifyEmail: id };
+    }
+    return { error: 'Incorrect username/email or password.' };
   }
   try {
     const res = await fetch(`${SITE}/api/app/sign-in`, {
@@ -54,12 +60,13 @@ export async function signInWithIdentifier(identifier: string, password: string)
       headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
       body: JSON.stringify({ identifier: id, password }),
     });
-    const body = (await res.json().catch(() => ({}))) as { error?: string; access_token?: string; refresh_token?: string };
-    if (!res.ok || !body.access_token || !body.refresh_token) return body.error ?? 'Incorrect username/email or password.';
+    const body = (await res.json().catch(() => ({}))) as { error?: string; access_token?: string; refresh_token?: string; verify_email?: string };
+    if (body.verify_email) return { error: null, verifyEmail: body.verify_email };
+    if (!res.ok || !body.access_token || !body.refresh_token) return { error: body.error ?? 'Incorrect username/email or password.' };
     const { error } = await supabase.auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token });
-    return error ? 'Could not sign in. Try again.' : null;
+    return { error: error ? 'Could not sign in. Try again.' : null };
   } catch {
-    return 'Could not reach GLE Movies. Check your connection.';
+    return { error: 'Could not reach GLE Movies. Check your connection.' };
   }
 }
 

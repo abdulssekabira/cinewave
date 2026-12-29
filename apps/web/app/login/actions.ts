@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { serverSecret } from '@/lib/server-secret';
+import { clearPendingSignup, getPendingSignup, setPendingSignup } from '@/lib/pending-signup';
 
 const USERNAME = /^[a-z0-9_.]{3,20}$/;
 
@@ -24,6 +25,8 @@ function safeNext(next: FormDataEntryValue | null): string {
   return n.startsWith('/') && !n.startsWith('//') ? n : '/';
 }
 
+const verifyUrl = (next: string) => `/login?mode=verify${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`;
+
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const sb = await createClient();
   const id = String(form.get('email') ?? '').trim();
@@ -37,7 +40,12 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   }
   const { error } = await sb.auth.signInWithPassword({ email, password: String(form.get('password') ?? '') });
   if (error) {
-    if (/confirm/i.test(error.message)) return { error: 'Please confirm your email first. Check your inbox for the GLE Movies email.' };
+    if (/confirm/i.test(error.message)) {
+      // Right password, email never confirmed: send a fresh code and go straight to the code screen.
+      await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${await siteOrigin()}/auth/confirm` } });
+      await setPendingSignup({ email });
+      redirect(verifyUrl(safeNext(form.get('next'))));
+    }
     return { error: 'Incorrect username/email or password.' };
   }
   revalidatePath('/', 'layout');
@@ -70,9 +78,57 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     if (/rate limit/i.test(error.message)) return { error: 'Too many sign-up emails were sent in the last hour. Please try again in an hour.' };
     return { error: error.message };
   }
-  if (!data.session) return { message: 'Check your email to confirm your account, then sign in.' };
+  if (!data.session) {
+    await setPendingSignup({ email, username, name: String(form.get('name') ?? '').trim().slice(0, 80) || undefined });
+    redirect(verifyUrl(safeNext(form.get('next'))));
+  }
   revalidatePath('/', 'layout');
   redirect('/');
+}
+
+/** Confirms the account with the code from the email and signs the viewer in. */
+export async function verifyCode(_: AuthState, form: FormData): Promise<AuthState> {
+  const pending = await getPendingSignup();
+  if (!pending) return { error: 'This page has expired. Sign in with your email and password to get a new code.' };
+  const token = String(form.get('code') ?? '').replace(/\D/g, '');
+  if (token.length < 6) return { error: 'Type the full code from the email.' };
+  const sb = await createClient();
+  const { error } = await sb.auth.verifyOtp({ type: 'email', email: pending.email, token });
+  if (error) {
+    if (error.status === 429 || /rate limit/i.test(error.message)) return { error: 'Too many tries. Wait a few minutes, then try again.' };
+    if (error.code === 'otp_expired' || /expired|invalid/i.test(error.message)) {
+      return { error: 'That code is wrong or has expired. Check the newest email, or tap “Send again”.' };
+    }
+    return { error: 'We couldn’t check the code. Check your connection and try again.' };
+  }
+  await clearPendingSignup();
+  revalidatePath('/', 'layout');
+  redirect(safeNext(form.get('next')));
+}
+
+export async function resendCode(): Promise<AuthState> {
+  const pending = await getPendingSignup();
+  if (!pending) return { error: 'This page has expired. Sign in with your email and password to get a new code.' };
+  const sb = await createClient();
+  const { error } = await sb.auth.resend({
+    type: 'signup', email: pending.email, options: { emailRedirectTo: `${await siteOrigin()}/auth/confirm` },
+  });
+  if (error) {
+    if (error.status === 429) return { error: 'Please wait a little before asking for another email.' };
+    return { error: 'We couldn’t send the email. Try again in a minute.' };
+  }
+  return { message: 'New email sent. Use the code in the newest one.' };
+}
+
+/** Typed the wrong email: back to the form, with the username free to use again. */
+export async function changeSignupEmail(form: FormData) {
+  const pending = await getPendingSignup();
+  if (pending?.username) {
+    const sb = await createClient();
+    await sb.rpc('release_unconfirmed_username', { e: pending.email, u: pending.username });
+  }
+  const next = safeNext(form.get('next'));
+  redirect(`/login?mode=signup&edit=1${next !== '/' ? `&next=${encodeURIComponent(next)}` : ''}`);
 }
 
 export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {

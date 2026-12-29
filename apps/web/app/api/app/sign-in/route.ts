@@ -32,7 +32,14 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error || !data.session) {
-    if (error && /confirm/i.test(error.message)) return fail('Please confirm your email first. Check your inbox for the GLE Movies email.', 403);
+    if (error && /confirm/i.test(error.message)) {
+      // The password was right, so this is the owner: send a fresh code and let the app show the code screen.
+      await sb.auth.resend({ type: 'signup', email });
+      return NextResponse.json(
+        { error: 'Please confirm your email first. Check your inbox for the GLE Movies email.', verify_email: email },
+        { status: 403 },
+      );
+    }
     if (error && /rate/i.test(error.message)) return fail('Too many attempts. Wait a few minutes and try again.', 429);
     return fail();
   }

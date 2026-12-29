@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { VerifyEmail } from '@/components/VerifyEmail';
 import { ConfirmEmailNote } from '@/components/ConfirmEmailNote';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,6 +11,11 @@ import { signInWithIdentifier } from '@/lib/api';
 import { getSignupPromo, type SignupPromo } from '@cinewave/shared';
 import { supabase } from '@/lib/supabase';
 import { colors, F, radius } from '@/lib/theme';
+
+/** Waiting for the email code. Saved on the phone so it survives the trip to Gmail. */
+type Pending = { email: string; username?: string; at: number };
+const PENDING_KEY = 'gle:pending-signup';
+const PENDING_MS = 24 * 60 * 60 * 1000;
 
 export default function Login() {
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -24,6 +31,32 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
 
+  const [pending, setPendingState] = useState<Pending | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(PENDING_KEY).then((v) => {
+      const p = v ? (JSON.parse(v) as Pending) : null;
+      if (p?.email && Date.now() - p.at < PENDING_MS) setPendingState(p);
+    }).catch(() => {});
+  }, []);
+
+  function setPending(p: Pending | null) {
+    setPendingState(p);
+    (p ? AsyncStorage.setItem(PENDING_KEY, JSON.stringify(p)) : AsyncStorage.removeItem(PENDING_KEY)).catch(() => {});
+  }
+
+  /** Typed the wrong email: back to the form, with the username free to use again. */
+  async function changeEmail() {
+    if (pending?.username) {
+      await supabase.rpc('release_unconfirmed_username', { e: pending.email, u: pending.username });
+      setUsername(pending.username);
+    }
+    setPending(null);
+    setMsg(null);
+    setEmail('');
+    setMode('signup');
+  }
+
   async function submit() {
     setMsg(null);
     const uname = username.trim().toLowerCase();
@@ -36,8 +69,9 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === 'signin') {
-        const err = await signInWithIdentifier(email, password);
-        if (err) return setMsg({ kind: 'error', text: err });
+        const res = await signInWithIdentifier(email, password);
+        if (res.verifyEmail) return setPending({ email: res.verifyEmail, at: Date.now() });
+        if (res.error) return setMsg({ kind: 'error', text: res.error });
         router.back();
       } else {
         const { data: free } = await supabase.rpc('username_available', { u: uname });
@@ -51,12 +85,23 @@ export default function Login() {
           if (/rate limit/i.test(error.message)) return setMsg({ kind: 'error', text: 'Too many sign-up emails in the last hour. Please try again later.' });
           return setMsg({ kind: 'error', text: error.message });
         }
-        if (!data.session) return setMsg({ kind: 'ok', text: 'Check your email for the GLE Movies confirmation, then sign in with your username or email.' });
+        if (!data.session) return setPending({ email: email.trim(), username: uname, at: Date.now() });
         router.back();
       }
     } finally {
       setBusy(false);
     }
+  }
+
+  if (pending) {
+    return (
+      <VerifyEmail
+        email={pending.email}
+        onDone={() => { setPending(null); router.back(); }}
+        onChangeEmail={changeEmail}
+        onSignIn={() => { setPending(null); setMsg(null); setMode('signin'); setEmail(pending.email); }}
+      />
+    );
   }
 
   return (

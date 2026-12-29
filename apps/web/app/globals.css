@@ -1332,3 +1332,15 @@ video.popup-img { object-fit: contain; background: #000; }
 .holiday-card.pic .holiday-sign { color: #b9b9c2; }
 .holiday-card.pic .btn { margin-top: auto; }
 @media (max-width: 600px) { .holiday-banner { padding: 12px 14px; gap: 10px; } .holiday-banner b { font-size: 16px; } .holiday-banner p { font-size: 13px; } .holiday-emoji { font-size: 28px; } }
+
+/* ---- confirm your email: type the code ---- */
+.verify-email { color: #fff; overflow-wrap: anywhere; }
+.field .input.verify-code { height: 60px; font-size: 28px; font-weight: 700; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.verify-gmail { width: 100%; margin-top: 12px; }
+.verify-tips { margin: 20px 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.verify-tips strong { color: #fff; }
+.verify-tips a { color: #fff; text-decoration: underline; }
+.verify-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.verify-actions form { flex: 1 1 auto; }
+.verify-actions .btn { width: 100%; }
+.mailnote-code { color: #fff; font-weight: 800; font-size: 20px; letter-spacing: .2em; padding: 4px 10px; border-radius: 6px; background: #26262b; outline: 3px solid #f5c518; outline-offset: 3px; }

@@ -15,7 +15,7 @@ const COPY: Record<Mode, { title: string; sub: string; cta: string }> = {
 
 const ACTIONS = { signin: signIn, signup: signUp, reset: requestPasswordReset };
 
-export function AuthForm({ mode, next, refCode }: { mode: Mode; next: string; refCode?: string }) {
+export function AuthForm({ mode, next, refCode, name, username }: { mode: Mode; next: string; refCode?: string; name?: string; username?: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(ACTIONS[mode], {});
   const c = COPY[mode];
   const q = next !== '/' ? `&next=${encodeURIComponent(next)}` : '';
@@ -32,14 +32,14 @@ export function AuthForm({ mode, next, refCode }: { mode: Mode; next: string; re
           <>
             <div className="field">
               <label htmlFor="name">Name</label>
-              <input id="name" name="name" className="input" autoComplete="name" />
+              <input id="name" name="name" className="input" autoComplete="name" defaultValue={name} />
             </div>
             <div className="field">
               <label htmlFor="username">Username</label>
               <input
                 id="username" name="username" className="input" required minLength={3} maxLength={20}
                 autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                pattern="[A-Za-z0-9_.]{3,20}" placeholder="e.g. abdul_ug"
+                pattern="[A-Za-z0-9_.]{3,20}" placeholder="e.g. abdul_ug" defaultValue={username}
               />
               <small className="field-hint">You can sign in with this or your email. Letters, numbers, dots and underscores.</small>
             </div>
