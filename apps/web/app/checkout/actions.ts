@@ -8,6 +8,7 @@ import { pesapalSandbox, startCheckout } from '@/lib/pesapal';
 import { revalidatePath } from 'next/cache';
 import { serverSecret } from '@/lib/server-secret';
 import { esc, sendEmail } from '@/lib/email';
+import { checkSignupEmail } from '@/lib/email-check';
 
 export type CheckoutState = { error?: string };
 
@@ -50,6 +51,43 @@ export async function checkout(_: CheckoutState, form: FormData): Promise<Checko
     return { error: e instanceof Error ? e.message : 'Could not reach the payment service. Try again.' };
   }
   redirect(url);
+}
+
+// ------------------------------------------------------------ account email check before paying
+
+const EMAIL_ERRORS: Record<string, string> = {
+  sign_in: 'Sign in first.',
+  staff: 'Staff accounts can’t change their email here.',
+  invalid: 'That email doesn’t look right. Check it and try again.',
+  too_many: 'Too many tries. Wait an hour, or contact us for help.',
+  wrong_password: 'That password is wrong. Try again, or contact us if you forgot it.',
+  taken: 'Another GLE Movies account already uses that email.',
+};
+
+/** Fixes a mistyped account email. The password proves it's the owner; no code is needed. */
+export async function changeAccountEmail(newEmail: string, password: string): Promise<{ error?: string; email?: string }> {
+  const { sb, user } = await getUser();
+  if (!user) return { error: 'Sign in first.' };
+  const email = String(newEmail).trim().toLowerCase();
+  if (email === user.email?.toLowerCase()) return { email };
+  const issue = await checkSignupEmail(email);
+  if (issue) return { error: issue };
+  const s = serverSecret();
+  if (!s) return { error: 'Could not change it right now. Please contact us.' };
+  const { data, error } = await sb.rpc('change_my_email', { s, p_email: email, p_password: String(password) });
+  if (error || data !== 'ok') return { error: EMAIL_ERRORS[String(data)] ?? 'Could not change it. Try again.' };
+
+  // Tell the old address, without showing the new one: it may belong to a stranger.
+  if (user.email) {
+    await sendEmail(user.email, 'Your GLE Movies email was changed', `
+      <div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#333">
+        <p>The email on a GLE Movies account that used this address was just changed.</p>
+        <p>If you did this, there’s nothing to do. If you didn’t, contact us on <b>+256 752 084 812</b>.</p>
+        <p>GLE Movies<br>www.glemovies.com</p>
+      </div>`, { from: 'GLE Movies <no-reply@glemovies.com>' });
+  }
+  revalidatePath('/account');
+  return { email };
 }
 
 // ------------------------------------------------------------ mobile money merchant code

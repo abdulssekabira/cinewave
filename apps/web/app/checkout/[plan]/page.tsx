@@ -5,6 +5,7 @@ import { formatPrice, getMomoSettings, getOpenPlan, periodLabel, type Plan } fro
 import { getUser } from '@/lib/supabase/server';
 import { pesapalSandbox } from '@/lib/pesapal';
 import { CheckoutForm } from '@/components/CheckoutForm';
+import { EmailGate } from '@/components/EmailGate';
 import { MomoPay } from '@/components/MomoPay';
 
 export const metadata: Metadata = { title: 'Checkout' };
@@ -31,6 +32,7 @@ export default async function Checkout({ params, searchParams }: Props) {
   const momo = await getMomoSettings(sb);
   const monthLabel = (plan.period_months ?? 1) === 12 ? '1 year' : (plan.period_months ?? 1) === 1 ? '1 month' : periodLabel(plan.period_months);
   const sandbox = pesapalSandbox();
+  const staff = Boolean((await sb.rpc('is_staff')).data);
 
   if (momo.options.length && plan.price_cents) {
     return (
@@ -41,18 +43,20 @@ export default async function Checkout({ params, searchParams }: Props) {
           {formatPrice(plan.price_cents, plan.currency)} for {monthLabel}{plan.max_devices ? ` · up to ${plan.max_devices} devices` : ''}
         </p>
         {freeNow && <div className="form-msg ok" role="note">{plan.name} is free for now. You don’t need to pay yet.</div>}
-        <MomoPay
-          planId={plan.id}
-          planName={plan.name}
-          price={formatPrice(plan.price_cents, plan.currency)}
-          options={momo.options}
-        />
-        {!sandbox && (
-          <details style={{ marginTop: 24 }}>
-            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Other ways to pay (card, Pesapal)</summary>
-            <CheckoutForm planId={plan.id} options={options} initial={options[options.length - 1].value} email={user.email ?? ''} />
-          </details>
-        )}
+        <EmailGate key={user.email} email={user.email ?? ''} canChange={!staff}>
+          <MomoPay
+            planId={plan.id}
+            planName={plan.name}
+            price={formatPrice(plan.price_cents, plan.currency)}
+            options={momo.options}
+          />
+          {!sandbox && (
+            <details style={{ marginTop: 24 }}>
+              <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Other ways to pay (card, Pesapal)</summary>
+              <CheckoutForm planId={plan.id} options={options} initial={options[options.length - 1].value} email={user.email ?? ''} />
+            </details>
+          )}
+        </EmailGate>
         <p style={{ color: 'var(--text-faint)', fontSize: 13, marginTop: 20 }}>
           Your plan does not renew automatically. Buy more time whenever you like and it’s added on.
         </p>
@@ -69,12 +73,14 @@ export default async function Checkout({ params, searchParams }: Props) {
           <b>Test mode:</b> payments go to Pesapal’s test system. No real money is charged.
         </div>
       )}
-      <CheckoutForm
-        planId={plan.id}
-        options={options}
-        initial={options.some((o) => o.value === period) ? period! : options[options.length - 1].value}
-        email={user.email ?? ''}
-      />
+      <EmailGate key={user.email} email={user.email ?? ''} canChange={!staff}>
+        <CheckoutForm
+          planId={plan.id}
+          options={options}
+          initial={options.some((o) => o.value === period) ? period! : options[options.length - 1].value}
+          email={user.email ?? ''}
+        />
+      </EmailGate>
       <p style={{ color: 'var(--text-faint)', fontSize: 13, marginTop: 20 }}>
         You’ll pay on Pesapal’s secure page with <b>MTN Mobile Money</b>, <b>Airtel Money</b> or <b>Visa/Mastercard</b>.
         Your plan starts as soon as the payment is confirmed. It does not renew automatically: buy more time whenever you like and it’s added on.
