@@ -43,7 +43,7 @@ export default function Invite() {
         </Text>
       ) : (
         <Text style={s.text}>
-          When <Text style={s.b}>{data.needed} friends</Text> sign up with your link or QR code and confirm their email, you get{' '}
+          When <Text style={s.b}>{data.needed} friends</Text> sign up with your link or QR code, you get{' '}
           <Text style={s.b}>Standard free for {reward(data.reward_days)}</Text>.
         </Text>
       )}

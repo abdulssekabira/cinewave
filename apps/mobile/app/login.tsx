@@ -1,14 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VerifyEmail } from '@/components/VerifyEmail';
-import { ConfirmEmailNote } from '@/components/ConfirmEmailNote';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { HelpLine } from '@/components/HelpLine';
-import { signInWithIdentifier } from '@/lib/api';
-import { getSignupPromo, type SignupPromo } from '@cinewave/shared';
+import { checkEmail, signInWithIdentifier } from '@/lib/api';
+import { getOpenPlan, getSignupPromo, type SignupPromo } from '@cinewave/shared';
 import { supabase } from '@/lib/supabase';
 import { colors, F, radius } from '@/lib/theme';
 
@@ -22,6 +21,8 @@ export default function Login() {
   const [mode, setMode] = useState<'signin' | 'signup'>(params.mode === 'signup' ? 'signup' : 'signin');
   const [promo, setPromo] = useState<SignupPromo | null>(null);
   useEffect(() => { getSignupPromo(supabase).then(setPromo).catch(() => {}); }, []);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { getOpenPlan(supabase).then((p) => setOpen(Boolean(p))).catch(() => {}); }, []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -74,6 +75,8 @@ export default function Login() {
         if (res.error) return setMsg({ kind: 'error', text: res.error });
         router.back();
       } else {
+        const emailIssue = await checkEmail(email);
+        if (emailIssue) return setMsg({ kind: 'error', text: emailIssue });
         const { data: free } = await supabase.rpc('username_available', { u: uname });
         if (!free) return setMsg({ kind: 'error', text: `The username “${uname}” is taken. Try another one.` });
         const { data, error } = await supabase.auth.signUp({
@@ -132,6 +135,12 @@ export default function Login() {
             <Text style={styles.promoText}>
               Sign up today and get <Text style={{ color: '#f5c518', fontFamily: F.bold }}>{promo.days} days of {promo.planName}</Text> free on up to {promo.devices} devices. No payment needed.
             </Text>
+          </View>
+        )}
+        {mode === 'signup' && !promo && open && (
+          <View style={styles.promo}>
+            <Text style={styles.promoTitle}>🎬 Free to watch for now</Text>
+            <Text style={styles.promoText}>Create your account and start watching straight away. No payment needed.</Text>
           </View>
         )}
         {msg && (
@@ -207,7 +216,6 @@ export default function Login() {
           disabled={busy}
           style={{ marginTop: 8 }}
         />
-        {mode === 'signup' && <View style={{ marginTop: 18 }}><ConfirmEmailNote /></View>}
         <Pressable onPress={() => setMode(mode === 'signin' ? 'signup' : 'signin')} style={{ marginTop: 20 }}>
           <Text style={styles.switch}>
             {mode === 'signin' ? 'New here? ' : 'Have an account? '}

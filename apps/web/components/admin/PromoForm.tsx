@@ -29,7 +29,7 @@ export function PromoForm({ on, plan, days, devices, plans, given }: { on: boole
         </div>
       </div>
       <p className="a-muted" style={{ margin: '4px 0 12px' }}>
-        Given once per account, when they confirm their email (or straight away with Google sign-in). After the days end they go back to Free automatically.
+        Given once per account, when they join. After the days end they go back to Free automatically.
         So far: {given} account{given === 1 ? '' : 's'} got it.
       </p>
       <button className="btn btn-accent btn-small" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>

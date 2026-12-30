@@ -609,6 +609,13 @@ export function clockLabel(s: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 
+// ------------------------------------------------------------------ free for now
+/** The plan every signed-in viewer has until payments start, or null when people need their own plan. */
+export async function getOpenPlan(sb: SupabaseClient): Promise<Plan['id'] | null> {
+  const { data } = await sb.rpc('open_access_plan');
+  return (data as Plan['id'] | null) ?? null;
+}
+
 // ------------------------------------------------------------------ welcome promotion
 
 export interface SignupPromo { planId: string; planName: string; days: number; devices: number }

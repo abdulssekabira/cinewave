@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatPrice, getPlans, periodLabel, type Plan } from '@cinewave/shared';
+import { formatPrice, getOpenPlan, getPlans, periodLabel, type Plan } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Plans' };
@@ -21,11 +21,17 @@ export default async function PlansPage() {
     getPlans(sb),
     sb.rpc('current_plan'),
   ]);
+  const open = await getOpenPlan(sb).catch(() => null);
   const current = user ? (planRes.data as string | null) : null;
 
   return (
     <div className="page">
       <h1 className="page-title">Choose your plan</h1>
+      {open && (
+        <div className="form-msg ok" role="note">
+          Watching is free for now. {user ? 'You don’t need to pay yet.' : 'Create an account and start watching. No payment needed.'}
+        </div>
+      )}
       <div className="plan-grid">
         {plans.map((p) => (
           <article key={p.id} className={`plan${current === p.id ? ' current' : ''}`}>

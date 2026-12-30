@@ -7,6 +7,7 @@ import { formatPrice } from '@cinewave/shared';
 import { PlanForm } from '@/components/admin/PlanForm';
 import { AppLinkForm } from '@/components/admin/AppLinkForm';
 import { ReferralForm } from '@/components/admin/ReferralForm';
+import { OpenAccessForm } from '@/components/admin/OpenAccessForm';
 import { PromoForm } from '@/components/admin/PromoForm';
 import { ContactForm } from '@/components/admin/ContactForm';
 import { MomoForm } from '@/components/admin/MomoForm';
@@ -67,6 +68,10 @@ export default async function AdminPlans() {
         </p>
         <ContactForm email={setting('contact_email')} phone={setting('contact_phone')} whatsapp={setting('contact_whatsapp')} />
       </section>
+      <section className="a-card" style={{ marginTop: 24 }} id="open">
+        <h2>Free until payments start</h2>
+        <OpenAccessForm on={Boolean(setting('open_access_plan'))} />
+      </section>
       <section className="a-card" style={{ marginTop: 24 }} id="welcome">
         <h2>Welcome offer for new accounts</h2>
         <PromoForm
@@ -81,7 +86,7 @@ export default async function AdminPlans() {
       <section className="a-card" style={{ marginTop: 24 }} id="invites">
         <h2>Invite friends reward</h2>
         <p className="a-muted" style={{ marginTop: -4 }}>
-          Each viewer has an invite link and QR code (Account → Invite friends). A friend counts after confirming their email.
+          Each viewer has an invite link and QR code (Account → Invite friends). A friend counts when they create an account.
         </p>
         <ReferralForm
           needed={setting('referral_needed') || '2'}

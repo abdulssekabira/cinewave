@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { daysLeft, formatPrice, getActiveSubscription, getPlans, getProfile, periodShort, PLAN_LABEL } from '@cinewave/shared';
+import { daysLeft, formatPrice, getActiveSubscription, getOpenPlan, getPlans, getProfile, periodShort, PLAN_LABEL } from '@cinewave/shared';
 import { Button, ErrorState, Loading, ScreenTitle, type IconName } from '@/components/ui';
 import { HelpLine } from '@/components/HelpLine';
 import { useAuth } from '@/lib/auth';
@@ -28,19 +28,20 @@ export default function Profile() {
   const uid = session?.user.id;
   const { data, error, loading, reload } = useAsync(async () => {
     const plans = await getPlans(supabase);
-    if (!uid) return { plans, sub: null, name: null, username: null as string | null };
-    const [sub, profile, uname] = await Promise.all([
+    if (!uid) return { plans, sub: null, open: null, name: null, username: null as string | null };
+    const [sub, profile, uname, open] = await Promise.all([
       getActiveSubscription(supabase),
       getProfile(supabase, uid),
       supabase.from('profiles').select('username').eq('id', uid).maybeSingle(),
+      getOpenPlan(supabase).catch(() => null),
     ]);
-    return { plans, sub, name: profile?.display_name ?? null, username: (uname.data?.username as string | null) ?? null };
+    return { plans, sub, open, name: profile?.display_name ?? null, username: (uname.data?.username as string | null) ?? null };
   }, [uid]);
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorState message={error ?? 'Unknown error'} onRetry={reload} />;
 
-  const current = data.sub?.plan_id ?? 'free';
+  const current = data.sub?.plan_id ?? data.open ?? 'free';
 
   function confirmDelete() {
     Alert.alert(

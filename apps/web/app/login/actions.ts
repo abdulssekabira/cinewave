@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { checkSignupEmail } from '@/lib/email-check';
 import { serverSecret } from '@/lib/server-secret';
 import { clearPendingSignup, getPendingSignup, setPendingSignup } from '@/lib/pending-signup';
 
@@ -58,6 +59,8 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const username = String(form.get('username') ?? '').trim().toLowerCase();
   if (!USERNAME.test(username)) return { error: 'Usernames are 3–20 characters: letters, numbers, dots or underscores (no spaces).' };
   if (password.length < 8) return { error: 'Use at least 8 characters for your password.' };
+  const emailIssue = await checkSignupEmail(email);
+  if (emailIssue) return { error: emailIssue };
 
   const sb = await createClient();
   const { data: free } = await sb.rpc('username_available', { u: username });
@@ -83,7 +86,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     redirect(verifyUrl(safeNext(form.get('next'))));
   }
   revalidatePath('/', 'layout');
-  redirect('/');
+  redirect(safeNext(form.get('next')));
 }
 
 /** Confirms the account with the code from the email and signs the viewer in. */

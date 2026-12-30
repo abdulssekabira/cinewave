@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { formatPrice, getMomoSettings, periodLabel, type Plan } from '@cinewave/shared';
+import { formatPrice, getMomoSettings, getOpenPlan, periodLabel, type Plan } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { pesapalSandbox } from '@/lib/pesapal';
 import { CheckoutForm } from '@/components/CheckoutForm';
@@ -26,6 +26,8 @@ export default async function Checkout({ params, searchParams }: Props) {
   ].filter(Boolean) as { value: string; label: string; price: string }[];
   if (!options.length) notFound();
 
+  // Nobody should pay by mistake for something that is free right now.
+  const freeNow = (await getOpenPlan(sb).catch(() => null)) === plan.id;
   const momo = await getMomoSettings(sb);
   const monthLabel = (plan.period_months ?? 1) === 12 ? '1 year' : (plan.period_months ?? 1) === 1 ? '1 month' : periodLabel(plan.period_months);
   const sandbox = pesapalSandbox();
@@ -38,6 +40,7 @@ export default async function Checkout({ params, searchParams }: Props) {
         <p style={{ color: 'var(--text-muted)', marginTop: -6 }}>
           {formatPrice(plan.price_cents, plan.currency)} for {monthLabel}{plan.max_devices ? ` · up to ${plan.max_devices} devices` : ''}
         </p>
+        {freeNow && <div className="form-msg ok" role="note">{plan.name} is free for now. You don’t need to pay yet.</div>}
         <MomoPay
           planId={plan.id}
           planName={plan.name}

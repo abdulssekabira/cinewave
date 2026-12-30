@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { daysLeft, daysLeftText, formatPrice, getActiveSubscription, getProfile, MOMO_LABEL, myLatestMomo, PLAN_LABEL } from '@cinewave/shared';
+import { daysLeft, daysLeftText, formatPrice, getActiveSubscription, getOpenPlan, getProfile, MOMO_LABEL, myLatestMomo, PLAN_LABEL } from '@cinewave/shared';
 import { getUser } from '@/lib/supabase/server';
 import { ProfileForm } from '@/components/ProfileForm';
 import { signOut } from '@/app/login/actions';
@@ -24,6 +24,7 @@ export default async function AccountPage() {
     sb.rpc('current_plan').then(async (r) => (await sb.from('plans').select('name, max_devices').eq('id', r.data ?? 'free').maybeSingle()).data),
     sb.from('profiles').select('username').eq('id', user.id).maybeSingle(),
   ]);
+  const open = await getOpenPlan(sb).catch(() => null);
   const momo = await myLatestMomo(sb).catch(() => null);
   const { data: receipts } = await sb.from('payments').select('id, merchant_ref, plan_id, amount, currency, created_at')
     .eq('user_id', user.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(20);
@@ -67,7 +68,7 @@ export default async function AccountPage() {
         )}
         <dl className="kv">
           <dt>Plan</dt>
-          <dd>{sub ? PLAN_LABEL[sub.plan_id] : 'Free (with ads)'}</dd>
+          <dd>{sub ? PLAN_LABEL[sub.plan_id] : open ? `${PLAN_LABEL[open]} (free for now)` : 'Free (with ads)'}</dd>
           {sub && (
             <>
               <dt>Status</dt>
@@ -118,7 +119,7 @@ export default async function AccountPage() {
             </p>
           ) : (
             <p className="muted" style={{ marginTop: 0 }}>
-              Share your link or QR code. When <b>{ref.needed} friends</b> sign up with it and confirm their email, you get
+              Share your link or QR code. When <b>{ref.needed} friends</b> sign up with it, you get
               <b> Standard free for {rewardLabel(ref.reward_days)}</b>.
             </p>
           )}

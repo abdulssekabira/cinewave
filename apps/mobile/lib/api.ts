@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
+import { emailProblem } from '@cinewave/shared';
 import { SITE } from './config';
 
 /** The GLE Movies website, which issues stream links and handles username sign-in. */
@@ -77,4 +78,18 @@ export function friendlyError(message: string | undefined | null): string {
     return 'Can’t reach GLE Movies right now. Check your internet, or switch between Wi-Fi and mobile data, then try again.';
   }
   return m || 'Something went wrong. Try again.';
+}
+
+/** Checks the email before creating an account. If the website can't be reached, only the spelling is checked. */
+export async function checkEmail(email: string): Promise<string | null> {
+  const problem = emailProblem(email);
+  if (problem) return problem;
+  try {
+    const res = await fetch(`${SITE}/api/app/check-email`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
+    });
+    return res.ok ? (((await res.json()) as { problem?: string | null }).problem ?? null) : null;
+  } catch {
+    return null;
+  }
 }

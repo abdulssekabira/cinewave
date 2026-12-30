@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getSignupPromo } from '@cinewave/shared';
+import { getOpenPlan, getSignupPromo } from '@cinewave/shared';
 import { AuthForm } from '@/components/AuthForm';
-import { ConfirmEmailNote } from '@/components/ConfirmEmailNote';
 import { VerifyEmailForm } from '@/components/VerifyEmailForm';
 import { getPendingSignup } from '@/lib/pending-signup';
 import { createClient, getUser } from '@/lib/supabase/server';
@@ -31,9 +30,16 @@ export default async function LoginPage({ searchParams }: Props) {
   const edit = mode === 'signup' && sp.edit ? await getPendingSignup() : null;
   const refCode = (sp.ref ?? (await cookies()).get('gle_ref')?.value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || undefined;
   const promo = mode === 'signup' ? await getSignupPromo(await createClient()).catch(() => null) : null;
+  const open = mode === 'signup' && !promo ? await getOpenPlan(await createClient()).catch(() => null) : null;
   return (
     <div className="auth-wrap">
       <div>
+        {open && (
+          <div className="promo-banner" role="note">
+            <b>🎬 Free to watch for now</b>
+            <span>Create your account and start watching straight away. No payment needed.</span>
+          </div>
+        )}
         {promo && (
           <div className="promo-banner" role="note">
             <b>🎉 Welcome offer</b>
@@ -46,7 +52,6 @@ export default async function LoginPage({ searchParams }: Props) {
           </div>
         )}
         <AuthForm mode={mode} next={next} refCode={refCode} name={edit?.name} username={edit?.username} />
-        {mode === 'signup' && <div style={{ marginTop: 18 }}><ConfirmEmailNote /></div>}
       </div>
     </div>
   );

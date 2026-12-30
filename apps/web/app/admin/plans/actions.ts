@@ -138,6 +138,18 @@ export async function saveReferralSettings(_: FormState, form: FormData): Promis
   return { message: 'Saved. New sign-ups follow these rules.' };
 }
 
+/** Free for now: everyone signed in can watch until payments start. */
+export async function saveOpenAccess(_: FormState, form: FormData): Promise<FormState> {
+  const { sb, isAdmin } = await requireAdmin();
+  if (!isAdmin) return { error: 'Only the owner can change this.' };
+  const on = form.get('open_access') === 'on';
+  const { error } = await sb.from('site_settings')
+    .upsert({ key: 'open_access_plan', value: on ? 'standard' : '', updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) return { error: error.message };
+  revalidatePath('/', 'layout');
+  return { message: on ? 'Saved. Everyone signed in can watch for free.' : 'Saved. Viewers now need to pay for a plan to watch.' };
+}
+
 /** Welcome promotion: a free plan for every new account. */
 export async function savePromoSettings(_: FormState, form: FormData): Promise<FormState> {
   const { sb, isAdmin } = await requireAdmin();
