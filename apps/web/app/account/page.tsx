@@ -139,7 +139,6 @@ export default async function AccountPage() {
                   </p>
                 </>
               )}
-              <p className="muted" style={{ margin: '0 0 8px' }}>Your code: <b className="invite-code">{ref.code}</b></p>
               <InviteActions link={inviteLink(ref.code)} />
             </div>
           </div>

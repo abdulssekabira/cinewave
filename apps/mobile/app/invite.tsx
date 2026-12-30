@@ -51,8 +51,6 @@ export default function Invite() {
       <View style={s.qr}>
         <Image source={{ uri: `${SITE}/api/qr?code=${data.code}` }} style={{ width: 200, height: 200 }} contentFit="contain" />
       </View>
-      <Text style={s.codeLabel}>Your code</Text>
-      <Text style={s.code}>{data.code}</Text>
 
       {!earned && (
         <>
@@ -68,7 +66,6 @@ export default function Invite() {
 
       <TextInput style={s.link} value={link} editable={false} selectTextOnFocus />
       <Button label="Share my invite" icon="share-social" onPress={() => Share.share({ message }).catch(() => {})} style={{ alignSelf: 'stretch' }} />
-      <Text style={[s.small, { marginTop: 14 }]}>Friends can also type your code when they create an account.</Text>
     </ScrollView>
   );
 }
@@ -80,8 +77,6 @@ const s = StyleSheet.create({
   text: { color: colors.muted, fontFamily: F.regular, fontSize: 14.5, lineHeight: 21, textAlign: 'center', marginTop: 8 },
   b: { color: colors.text, fontFamily: F.bold },
   qr: { marginTop: 22, padding: 10, backgroundColor: '#fff', borderRadius: radius.md },
-  codeLabel: { color: colors.faint, fontFamily: F.medium, fontSize: 12, marginTop: 16 },
-  code: { color: colors.text, fontFamily: F.extrabold, fontSize: 26, letterSpacing: 4, marginTop: 2 },
   progress: { flexDirection: 'row', gap: 6, marginTop: 18, alignSelf: 'stretch', justifyContent: 'center' },
   step: { flex: 1, maxWidth: 80, height: 8, borderRadius: 4, backgroundColor: colors.surface },
   stepOn: { backgroundColor: colors.accent },

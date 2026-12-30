@@ -43,14 +43,8 @@ export function AuthForm({ mode, next, refCode, name, username }: { mode: Mode; 
               />
               <small className="field-hint">You can sign in with this or your email. Letters, numbers, dots and underscores.</small>
             </div>
-            <div className="field">
-              <label htmlFor="ref">Invite code <span className="field-hint" style={{ display: 'inline' }}>(optional)</span></label>
-              <input
-                id="ref" name="ref" className="input" defaultValue={refCode ?? ''} maxLength={10}
-                autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="e.g. K7P2QX"
-              />
-              {refCode && <small className="field-hint">🎉 A friend invited you.</small>}
-            </div>
+            {/* Set when someone opens a friend’s invite link; nothing to type. */}
+            {refCode && <input type="hidden" name="ref" value={refCode} />}
           </>
         )}
         <div className="field">

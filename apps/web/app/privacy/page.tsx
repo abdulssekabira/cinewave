@@ -20,7 +20,7 @@ export default async function Privacy() {
         <li><b>Viewing:</b> your list, what you watch and where you stopped (so you can resume), and downloads on your devices.</li>
         <li><b>Devices:</b> the signed-in devices on your account (device/browser type and last use), to apply your plan’s device limit.</li>
         <li><b>Country:</b> worked out from your connection or profile, because some titles are only licensed in some countries.</li>
-        <li><b>Invites:</b> which account invited you, if you used an invite code.</li>
+        <li><b>Invites:</b> which account invited you, if you used an invite link.</li>
         <li><b>Technical logs:</b> basic logs (such as errors and IP address) kept for a short time for security and fixing problems.</li>
       </ul>
 
