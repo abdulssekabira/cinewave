@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getOpenPlan, getSignupPromo } from '@cinewave/shared';
 import { AuthForm } from '@/components/AuthForm';
@@ -9,7 +8,7 @@ import { createClient, getUser } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-type Props = { searchParams: Promise<{ mode?: string; next?: string; error?: string; ref?: string; edit?: string }> };
+type Props = { searchParams: Promise<{ mode?: string; next?: string; error?: string; edit?: string }> };
 
 export default async function LoginPage({ searchParams }: Props) {
   const sp = await searchParams;
@@ -28,7 +27,6 @@ export default async function LoginPage({ searchParams }: Props) {
   }
   // "Wrong email? Change it": keep what they already typed.
   const edit = mode === 'signup' && sp.edit ? await getPendingSignup() : null;
-  const refCode = (sp.ref ?? (await cookies()).get('gle_ref')?.value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || undefined;
   const promo = mode === 'signup' ? await getSignupPromo(await createClient()).catch(() => null) : null;
   const open = mode === 'signup' && !promo ? await getOpenPlan(await createClient()).catch(() => null) : null;
   return (
@@ -51,7 +49,7 @@ export default async function LoginPage({ searchParams }: Props) {
             If you just confirmed your email, you&apos;re all set: sign in below. If you were resetting your password, request a new link.
           </div>
         )}
-        <AuthForm mode={mode} next={next} refCode={refCode} name={edit?.name} username={edit?.username} />
+        <AuthForm mode={mode} next={next} name={edit?.name} username={edit?.username} />
       </div>
     </div>
   );

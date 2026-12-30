@@ -15,7 +15,7 @@ const COPY: Record<Mode, { title: string; sub: string; cta: string }> = {
 
 const ACTIONS = { signin: signIn, signup: signUp, reset: requestPasswordReset };
 
-export function AuthForm({ mode, next, refCode, name, username }: { mode: Mode; next: string; refCode?: string; name?: string; username?: string }) {
+export function AuthForm({ mode, next, name, username }: { mode: Mode; next: string; name?: string; username?: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(ACTIONS[mode], {});
   const c = COPY[mode];
   const q = next !== '/' ? `&next=${encodeURIComponent(next)}` : '';
@@ -43,8 +43,6 @@ export function AuthForm({ mode, next, refCode, name, username }: { mode: Mode; 
               />
               <small className="field-hint">You can sign in with this or your email. Letters, numbers, dots and underscores.</small>
             </div>
-            {/* Set when someone opens a friend’s invite link; nothing to type. */}
-            {refCode && <input type="hidden" name="ref" value={refCode} />}
           </>
         )}
         <div className="field">

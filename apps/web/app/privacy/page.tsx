@@ -20,7 +20,7 @@ export default async function Privacy() {
         <li><b>Viewing:</b> your list, what you watch and where you stopped (so you can resume), and downloads on your devices.</li>
         <li><b>Devices:</b> the signed-in devices on your account (device/browser type and last use), to apply your plan’s device limit.</li>
         <li><b>Country:</b> worked out from your connection or profile, because some titles are only licensed in some countries.</li>
-        <li><b>Invites:</b> which account invited you, if you used an invite link.</li>
+        <li><b>Invites:</b> which account invited you, if you joined through an invite link before we ended invites (December 2026).</li>
         <li><b>Technical logs:</b> basic logs (such as errors and IP address) kept for a short time for security and fixing problems.</li>
       </ul>
 
@@ -70,8 +70,7 @@ export default async function Privacy() {
 
       <h2>Cookies and storage</h2>
       <p>
-        We use essential cookies and your device’s storage to keep you signed in, remember where you stopped and remember an invite
-        code. We don’t use advertising trackers.
+        We use essential cookies and your device’s storage to keep you signed in and remember where you stopped. We don’t use advertising trackers.
       </p>
 
       <h2>Changes</h2>

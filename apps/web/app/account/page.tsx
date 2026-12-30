@@ -8,8 +8,6 @@ import { signOut } from '@/app/login/actions';
 import { removeDevice } from './actions';
 import { deviceName, type Device } from '@/lib/devices';
 import { TZ } from '@/lib/admin';
-import { InviteActions } from '@/components/InviteCard';
-import { inviteLink, inviteQrSvg, myReferrals, rewardLabel } from '@/lib/referrals';
 
 export const metadata: Metadata = { title: 'Account' };
 
@@ -29,9 +27,6 @@ export default async function AccountPage() {
   const { data: receipts } = await sb.from('payments').select('id, merchant_ref, plan_id, amount, currency, created_at')
     .eq('user_id', user.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(20);
   const momoRecent = momo && momo.status === 'failed' && Date.now() - new Date(momo.created_at).getTime() < 7 * 864e5;
-  const ref = await myReferrals(sb).catch(() => null);
-  const qr = ref ? await inviteQrSvg(ref.code) : null;
-  const earned = ref ? ref.rewards >= ref.max_rewards : false;
   // Staff are never limited (they test on many devices).
   const devices = ((devRes.data ?? []) as Device[]).map((d) => (staff ? { ...d, allowed: true } : d));
   // The welcome offer can have a lower device limit than the plan itself.
@@ -107,43 +102,6 @@ export default async function AccountPage() {
         <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 0 }}>{user.email}</p>
         <ProfileForm name={profile?.display_name ?? ''} country={profile?.country_code ?? ''} username={unameRes.data?.username ?? ''} />
       </section>
-
-      {ref && (
-        <section className="panel invite" id="invite">
-          <h2>Invite friends</h2>
-          {earned ? (
-            <p className="muted" style={{ marginTop: 0 }}>
-              🎉 You earned {rewardLabel(ref.reward_days)} of Standard free
-              {ref.standard_until ? `, active until ${new Date(ref.standard_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.
-              Thanks for sharing GLE Movies! You can keep sharing your link with friends.
-            </p>
-          ) : (
-            <p className="muted" style={{ marginTop: 0 }}>
-              Share your link or QR code. When <b>{ref.needed} friends</b> sign up with it, you get
-              <b> Standard free for {rewardLabel(ref.reward_days)}</b>.
-            </p>
-          )}
-          <div className="invite-body">
-            {qr && <div className="invite-qr" aria-label="Your invite QR code" dangerouslySetInnerHTML={{ __html: qr }} />}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {!earned && (
-                <>
-                  <div className="invite-progress" aria-label={`${Math.min(ref.counted, ref.needed)} of ${ref.needed} friends joined`}>
-                    {Array.from({ length: ref.needed }).map((_, i) => (
-                      <span key={i} className={i < ref.counted ? 'on' : ''} />
-                    ))}
-                  </div>
-                  <p style={{ margin: '6px 0 12px' }}>
-                    <b>{Math.min(ref.counted, ref.needed)} of {ref.needed}</b> friends joined
-                    {ref.joined > ref.counted ? ` · ${ref.joined - ref.counted} still need to confirm their email` : ''}
-                  </p>
-                </>
-              )}
-              <InviteActions link={inviteLink(ref.code)} />
-            </div>
-          </div>
-        </section>
-      )}
 
       <section className="panel" id="devices">
         <h2>Devices</h2>
