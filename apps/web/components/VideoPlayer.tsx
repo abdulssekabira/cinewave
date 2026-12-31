@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { freshStreamUrl } from '@/app/watch/actions';
 import { formatRuntime, genreLabel, posterPalette, ratingLabel, type CatalogTitle, vjLabel, getMyCommentState, haveCommented, trackWatch } from '@cinewave/shared';
-import { saveWatchProgress } from '@/app/watch/[slug]/actions';
+import { saveWatchProgress } from '@/lib/save-progress';
 import type { AdPlan } from '@cinewave/shared';
 import { AdLowerThird } from './AdLowerThird';
 import { TimedOverlay } from './TimedOverlay';
@@ -185,7 +185,8 @@ export function VideoPlayer({
         writeLocal(posKey, { pos, dur, at: Date.now() });
       }
       if (!signedIn) return;
-      if (!force && !pending.current && Math.abs(pos - lastSaved.current) < 5) return;
+      // A failed save is tried again at the next 5-second step, not on every tick.
+      if (!force && Math.abs(pos - lastSaved.current) < 5) return;
       lastSaved.current = pos;
       saveWatchProgress(title.id, pos, dur || undefined, episode?.id)
         .then(() => { pending.current = false; })

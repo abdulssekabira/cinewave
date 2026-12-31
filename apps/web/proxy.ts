@@ -3,6 +3,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 /** Keeps the Supabase session fresh and guards signed-in-only pages. */
 export async function proxy(request: NextRequest) {
+  const protectedPaths = ['/watchlist', '/account', '/admin'];
+  const isProtected = protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p));
+
+  // Not signed in (no session cookie): nothing to refresh, so skip the work.
+  const hasSession = request.cookies.getAll().some((c) => c.name.startsWith('sb-'));
+  if (!hasSession && !isProtected) return NextResponse.next({ request });
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -26,8 +33,7 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const protectedPaths = ['/watchlist', '/account', '/admin'];
-  if (!user && protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p))) {
+  if (!user && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('next', request.nextUrl.pathname);
