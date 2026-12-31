@@ -1,5 +1,5 @@
 /**
- * Sends an email through Resend when RESEND_API_KEY is set in Vercel.
+ * Sends an email through Resend when RESEND_API_KEY is set in the Cloudflare Worker settings.
  * Without the key nothing is sent (the admin bell still shows the alert).
  */
 export async function sendEmail(to: string, subject: string, html: string, opts: { from?: string; idempotencyKey?: string } = {}): Promise<boolean> {

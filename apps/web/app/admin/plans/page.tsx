@@ -99,7 +99,7 @@ export default async function AdminPlans() {
             {!ready ? 'Not ready' : sandbox ? 'Test mode (no real money)' : 'Live'}
           </span>
         </div>
-        {!ready && <p className="a-muted">Payments need the server keys in Vercel. Ask for help setting this up.</p>}
+        {!ready && <p className="a-muted">Payments need the server keys in the Cloudflare Worker settings. Ask for help setting this up.</p>}
         {(pays ?? []).length === 0 ? (
           <p className="a-muted">No payments yet.</p>
         ) : (

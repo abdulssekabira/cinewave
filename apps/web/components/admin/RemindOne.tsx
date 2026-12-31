@@ -18,7 +18,7 @@ export function RemindOne({ id, ready }: { id: string; ready: boolean }) {
           {!sending && <button type="button" className="btn btn-gray btn-small" onClick={() => setSure(false)}>Cancel</button>}
         </div>
       )}
-      {!ready && <small className="a-muted">Email key missing in Vercel</small>}
+      {!ready && <small className="a-muted">Email key missing in the Cloudflare Worker settings</small>}
       {state.error && <small role="alert" style={{ color: 'var(--danger)' }}>{state.error}</small>}
     </div>
   );

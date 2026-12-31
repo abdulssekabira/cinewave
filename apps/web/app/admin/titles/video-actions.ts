@@ -21,7 +21,7 @@ async function origin() {
 /** Starts an upload: returns a one-time URL the browser sends the file to. */
 export async function startVideoUpload(titleId: string, episodeId?: string): Promise<{ url?: string; error?: string }> {
   const { sb, isAdmin } = await requireStaff();
-  if (!muxConfigured()) return { error: 'Video isn’t connected yet: add MUX_TOKEN_ID and MUX_TOKEN_SECRET in Vercel, then redeploy.' };
+  if (!muxConfigured()) return { error: 'Video isn’t connected yet: add MUX_TOKEN_ID and MUX_TOKEN_SECRET in the Cloudflare Worker settings.' };
   try {
     if (isAdmin) await ensureSigningKey(sb);
     const up = await createDirectUpload(episodeId ? `${titleId}:${episodeId}` : titleId, await origin());

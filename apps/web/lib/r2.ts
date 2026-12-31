@@ -5,12 +5,12 @@ import { AwsClient } from 'aws4fetch';
  * never reach the browser. Viewers and uploaders only ever get short-lived
  * signed links for one file.
  *
- * Vercel variables: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+ * Worker secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
  * R2_BUCKET (e.g. "gle-movies").
  */
 
 /**
- * Tolerates small pasting slips in Vercel: spaces/new lines, the full
+ * Tolerates small pasting slips in the Cloudflare Worker settings: spaces/new lines, the full
  * "S3 API" link instead of the Account ID, or a bucket name with slashes.
  */
 const env = (k: string) => (process.env[k] ?? '').trim().replace(/^["']|["']$/g, '');
@@ -26,9 +26,9 @@ export function r2Configured() {
 
 /** Plain-language check of the settings, for the admin page. */
 export function r2SettingsProblem(): string | null {
-  if (!r2Configured()) return 'Cloudflare storage isn’t connected yet: add the R2 keys in Vercel, then redeploy.';
-  if (!/^[0-9a-f]{32}$/.test(accountId())) return 'R2_ACCOUNT_ID in Vercel doesn’t look right. It should be the 32-character Account ID from the R2 page.';
-  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket())) return 'R2_BUCKET in Vercel should be just the bucket name: gle-movies';
+  if (!r2Configured()) return 'Cloudflare storage isn’t connected yet: add the R2 keys in the Cloudflare Worker settings.';
+  if (!/^[0-9a-f]{32}$/.test(accountId())) return 'R2_ACCOUNT_ID in the Cloudflare Worker settings doesn’t look right. It should be the 32-character Account ID from the R2 page.';
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket())) return 'R2_BUCKET in the Cloudflare Worker settings should be just the bucket name: gle-movies';
   return null;
 }
 

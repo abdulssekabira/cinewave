@@ -1,8 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-/** Keeps the Supabase session fresh and guards signed-in-only pages. */
-export async function proxy(request: NextRequest) {
+/**
+ * Keeps the Supabase session fresh and guards signed-in-only pages.
+ * Named middleware.ts, not proxy.ts: Next's proxy only runs on Node.js,
+ * which the Cloudflare adapter doesn't support for this step yet.
+ */
+export async function middleware(request: NextRequest) {
   const protectedPaths = ['/watchlist', '/account', '/admin'];
   const isProtected = protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p));
 

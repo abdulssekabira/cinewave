@@ -10,7 +10,7 @@ import { clearPendingSignup, getPendingSignup, setPendingSignup } from '@/lib/pe
 
 const USERNAME = /^[a-z0-9_.]{3,20}$/;
 
-/** The address this site is being viewed on (works on localhost, Vercel and a custom domain). */
+/** The address this site is being viewed on (works on localhost, workers.dev and a custom domain). */
 async function siteOrigin() {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
   const h = await headers();

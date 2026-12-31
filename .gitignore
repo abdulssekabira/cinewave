@@ -20,3 +20,8 @@ ios/
 
 .DS_Store
 Thumbs.db
+
+# Cloudflare build
+.open-next/
+.wrangler/
+.dev.vars

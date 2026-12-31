@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "gle-movies",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "gle-movies" }],
+  // Run next to the database (Frankfurt): each page asks it several questions.
+  "placement": { "region": "aws:eu-central-1" },
+  // Secrets are added in the Cloudflare dashboard; deploying must not remove them.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

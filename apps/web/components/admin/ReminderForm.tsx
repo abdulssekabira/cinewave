@@ -19,7 +19,7 @@ export function ReminderForm({ count, subject, html, ready }: { count: number; s
           ? <><b>{people}</b> signed up but never confirmed their email. Each person gets this reminder only once.</>
           : 'Nobody is waiting for a reminder.'}
       </p>
-      {!ready && <div className="form-msg error">Emails can’t be sent yet: RESEND_API_KEY is missing in Vercel. Add it, then redeploy.</div>}
+      {!ready && <div className="form-msg error">Emails can’t be sent yet: RESEND_API_KEY is missing in the Cloudflare Worker settings. Add it.</div>}
       {[test, all].map((s, i) => (
         <div key={i} aria-live="polite">
           {s.error && <div className="form-msg error">{s.error}</div>}

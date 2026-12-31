@@ -18,7 +18,7 @@ async function origins() {
 const friendly = (e: unknown) => {
   const m = e instanceof Error ? e.message : String(e);
   if (/AccessDenied|Unauthorized|403/.test(m)) {
-    return 'Cloudflare refused the request. Check the R2 keys in Vercel (the token needs “Admin Read & Write”), then redeploy.';
+    return 'Cloudflare refused the request. Check the R2 keys in the Cloudflare Worker settings (the token needs “Admin Read & Write”).';
   }
   return m;
 };
@@ -35,7 +35,7 @@ export async function startR2Upload(
   resumeId?: string | null,
 ): Promise<Started> {
   const { sb } = await requireStaff();
-  if (!r2Configured()) return { error: 'Cloudflare storage isn’t connected yet. Add the R2 keys in Vercel, then redeploy.' };
+  if (!r2Configured()) return { error: 'Cloudflare storage isn’t connected yet. Add the R2 keys in the Cloudflare Worker settings.' };
   if (!(file.size > 0)) return { error: 'This file is empty.' };
   if (file.size > 40 * 1024 ** 3) return { error: 'This file is larger than 40 GB.' };
   try {

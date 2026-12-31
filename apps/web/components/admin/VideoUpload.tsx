@@ -152,7 +152,7 @@ export function VideoUpload({ titleId, episodeId, initial, connected, compact, s
       {error && <div className="form-msg error">{error}</div>}
 
       {!connected ? (
-        <p className="a-muted">Video storage isn’t connected yet. Add the Cloudflare R2 keys in Vercel to turn on uploads.</p>
+        <p className="a-muted">Video storage isn’t connected yet. Add the Cloudflare R2 keys in the Cloudflare Worker settings to turn on uploads.</p>
       ) : (
         <label className={`btn ${state.status === 'ready' ? 'btn-gray' : 'btn-accent'} btn-small`} aria-disabled={busy}>
           {state.status === 'ready' || state.status === 'processing' ? 'Replace video' : state.status === 'pending' && r2 ? 'Continue upload' : 'Upload video'}

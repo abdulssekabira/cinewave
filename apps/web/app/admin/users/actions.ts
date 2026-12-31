@@ -57,7 +57,7 @@ export async function sendReminderTest(): Promise<ReminderState> {
   const { data: me } = await sb.from('profiles').select('display_name').eq('id', user.id).maybeSingle();
   const promo = await getSignupPromo(sb).catch(() => null);
   const ok = await sendEmail(user.email, REMINDER_SUBJECT, reminderHtml(me?.display_name ?? null, promo), { from: REMINDER_FROM });
-  return ok ? { message: `Test sent to ${user.email}. Check whether it is in Inbox or Spam.` } : { error: 'The test could not be sent. Check the email key in Vercel.' };
+  return ok ? { message: `Test sent to ${user.email}. Check whether it is in Inbox or Spam.` } : { error: 'The test could not be sent. Check the email key in the Cloudflare Worker settings.' };
 }
 
 /** Sends the reminder to everyone who never confirmed and hasn't had it yet. */

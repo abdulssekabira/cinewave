@@ -17,7 +17,7 @@ export function muxConfigured() {
 async function mux<T>(path: string, init: RequestInit = {}): Promise<T> {
   const id = process.env.MUX_TOKEN_ID;
   const secret = process.env.MUX_TOKEN_SECRET;
-  if (!id || !secret) throw new Error('Mux is not connected yet (MUX_TOKEN_ID / MUX_TOKEN_SECRET missing in Vercel).');
+  if (!id || !secret) throw new Error('Mux is not connected yet (MUX_TOKEN_ID / MUX_TOKEN_SECRET missing in the Cloudflare Worker settings).');
   const res = await fetch(API + path, {
     ...init,
     cache: 'no-store',

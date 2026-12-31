@@ -8,7 +8,6 @@ import { COMPANY } from '@/lib/site';
 import '@fontsource/bebas-neue/400.css';
 import '@fontsource-variable/inter';
 import './globals.css';
-import { Analytics } from '@vercel/analytics/next';
 import { HolidayPopup } from '@/components/HolidayGreeting';
 
 export const metadata: Metadata = {
@@ -63,7 +62,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/contact">Contact &amp; help</Link>
           <HelpLine compact title="Help:" />
         </footer>
-        <Analytics />
       </body>
     </html>
   );

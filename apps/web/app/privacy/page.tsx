@@ -37,7 +37,7 @@ export default async function Privacy() {
       <p>We share only what’s needed with companies that run parts of {BRAND} for us, under their own security and privacy terms:</p>
       <ul>
         <li>Supabase (accounts and database, hosted in Frankfurt, Germany)</li>
-        <li>Vercel (website hosting)</li>
+        <li>Cloudflare (website hosting)</li>
         <li>Cloudflare and Mux (video storage and streaming)</li>
         <li>Pesapal (payments)</li>
         <li>Resend (account emails)</li>
