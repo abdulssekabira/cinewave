@@ -1221,8 +1221,7 @@ video.popup-img { object-fit: contain; background: #000; }
 .chat-bubble.has-media { padding: 3px; min-width: 0; }
 .chat-bubble.has-media .chat-name, .chat-bubble.has-media .chat-quote { margin: 3px 7px 4px; }
 .chat-bubble.has-media .chat-text { padding: 3px 7px 5px; }
-.chat-bubble.has-media > .chat-meta { margin: 2px 7px 4px; }
-.chat-bubble.media-only > .chat-meta.over { position: absolute; right: 9px; bottom: 9px; margin: 0; background: rgba(0,0,0,.55); color: #fff; padding: 4px 7px; border-radius: 10px; }
+.chat-bubble.has-media > .chat-meta { margin: 7px 7px 6px; }
 .chat-album { border-radius: 13px; }
 .chat-bubble.voice-only { padding: 8px 12px 6px 8px; }
 .chat-voice { display: flex; align-items: center; gap: 10px; min-width: 220px; }

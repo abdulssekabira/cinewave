@@ -429,7 +429,6 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           const hidden = m.spoiler && !shown.has(m.id);
           const items = chatItems(m);
           const onlyVoice = items.length === 1 && items[0].type === 'audio' && !m.body;
-          const visualOnly = items.length > 0 && !m.body && !onlyVoice && items.every((x) => x.type === 'image' || x.type === 'video');
           const reacts = Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0);
           // messages from the same person close together are grouped, like Telegram
           const prev = msgs[idx - 1];
@@ -438,7 +437,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
           const first = !near(prev, m);
           const last = !near(m, next);
           const meta = (
-            <span className={`chat-meta${visualOnly ? ' over' : ''}`}>
+            <span className="chat-meta">
               {isAdmin && m.badge === 'admin' && <span title="People who have seen this">👁 {views.get(m.id) ?? 0} · </span>}
               {m.edited_at ? 'edited ' : ''}{chatTime(m.created_at)}
             </span>
@@ -450,7 +449,7 @@ export function ChatRoom({ initial, userId, isAdmin, notify: notifyInit }: Props
                 : <div className="chat-av ghost" />)}
               <div className="chat-col">
                 <div
-                  className={`chat-bubble${items.length && !onlyVoice ? ' has-media' : ''}${visualOnly ? ' media-only' : ''}${onlyVoice ? ' voice-only' : ''}${hidden ? ' spoiler' : ''}`}
+                  className={`chat-bubble${items.length && !onlyVoice ? ' has-media' : ''}${onlyVoice ? ' voice-only' : ''}${hidden ? ' spoiler' : ''}`}
                   onClick={(e) => { if (!userId || (e.target as HTMLElement).closest('a,button,video,audio,input,.chat-voice')) return; e.stopPropagation(); setMenu(m.id); }}
                   onContextMenu={(e) => { if (!userId) return; e.preventDefault(); setMenu(m.id); }}
                 >

@@ -375,7 +375,6 @@ export default function Chat() {
     const hidden = m.spoiler && !shown.has(m.id);
     const items = chatItems(m);
     const onlyVoice = items.length === 1 && items[0].type === 'audio' && !m.body;
-    const visualOnly = items.length > 0 && !m.body && !onlyVoice && items.every((x) => x.type === 'image' || x.type === 'video');
     const reacts = Object.entries(m.reactions ?? {}).filter(([, n]) => n > 0);
     // the list is newest-first: the older neighbour is index + 1
     const first = !near(rev[index + 1], m);
@@ -434,7 +433,7 @@ export default function Chat() {
               </>
             )}
             {(!m.body || hidden) && (
-              <Text style={[st.metaBlock, { color: metaColor }, visualOnly && !hidden && st.metaOver, items.length > 0 && !visualOnly && !onlyVoice && { marginRight: 7, marginBottom: 3 }]}>{metaText}</Text>
+              <Text style={[st.metaBlock, { color: metaColor }, items.length > 0 && !onlyVoice && { marginTop: 3, marginRight: 7, marginBottom: 3 }]}>{metaText}</Text>
             )}
           </Pressable>
           {reacts.length > 0 && (
@@ -803,7 +802,6 @@ const st = StyleSheet.create({
   textRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', columnGap: 8 },
   meta: { fontFamily: F.regular, fontSize: 11, marginLeft: 'auto', marginBottom: 1 },
   metaBlock: { alignSelf: 'flex-end', fontFamily: F.regular, fontSize: 11, marginTop: -2 },
-  metaOver: { position: 'absolute', right: 9, bottom: 9, marginTop: 0, backgroundColor: 'rgba(0,0,0,.55)', color: '#fff', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
   body: { color: '#fff', fontFamily: F.regular, fontSize: 15, lineHeight: 20.5 },
   link: { color: BLUE, textDecorationLine: 'underline' },
   quote: { borderLeftWidth: 3, borderLeftColor: BLUE, backgroundColor: 'rgba(255,255,255,.07)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 250 },
